@@ -1,0 +1,31 @@
+{
+  "name": "wakatime-svg-generator",
+  "version": "1.0.0",
+  "description": "GitHub Action that turns your WakaTime stats into animated SVG cards for your profile",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "dev": "node --watch src/main.ts --demo --preview",
+    "generate": "node --env-file-if-exists=.env src/main.ts",
+    "preview": "node --env-file-if-exists=.env src/main.ts --preview",
+    "demo": "node src/main.ts --demo --out examples",
+    "typecheck": "tsc",
+    "test": "node --test \"src/**/*.test.ts\""
+  },
+  "engines": {
+    "node": ">=22.18.0"
+  },
+  "devEngines": {
+    "packageManager": {
+      "name": "pnpm",
+      "version": "12.28.0",
+      "onFail": "download"
+    }
+  },
+  "packageManager": "pnpm@12.28.0",
+  "devDependencies": {
+    "@types/node": "^24.19.4",
+    "typescript": "^7.0.2"
+  }
+}

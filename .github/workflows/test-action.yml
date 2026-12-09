@@ -1,0 +1,29 @@
+# Runs the action against your real WakaTime account and uploads the cards as a build artifact,
+# so you can check them before using the action in your profile repo.
+# Needs a repository secret named WAKATIME_API_KEY.
+name: Test action
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Generate cards
+        uses: ./
+        with:
+          wakatime-api-key: ${{ secrets.WAKATIME_API_KEY }}
+          output-dir: wakatime
+          exclude-languages: Markdown, JSON, YAML, XML, Text, Other
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: wakatime-cards
+          path: wakatime/*.svg
+          if-no-files-found: error

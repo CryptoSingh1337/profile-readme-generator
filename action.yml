@@ -1,0 +1,50 @@
+name: WakaTime SVG Cards
+description: Turn your WakaTime stats into animated light and dark SVG cards for your GitHub profile README.
+branding:
+  icon: clock
+  color: purple
+
+inputs:
+  wakatime-api-key:
+    description: Your WakaTime secret API key (waka_…) or an OAuth access token (waka_tok_…) with the read_stats scope. Pass it from a repository secret.
+    required: true
+  output-dir:
+    description: Folder, relative to the repository root, that the SVG files are written to.
+    required: false
+    default: wakatime
+  cards:
+    description: Comma-separated list of cards to generate. Available cards are overview, languages, editors and ai.
+    required: false
+    default: overview,languages,editors,ai
+  languages-count:
+    description: How many languages the languages card lists before grouping the rest as "Other languages" (1–12).
+    required: false
+    default: '6'
+  exclude-languages:
+    description: Comma-separated languages to leave out of the languages card, matched case-insensitively. For example "Markdown, JSON, YAML".
+    required: false
+    default: ''
+  show-ai-cost:
+    description: Show WakaTime's estimated AI cost on the ai card.
+    required: false
+    default: 'false'
+
+runs:
+  using: composite
+  steps:
+    # The action runs its TypeScript source directly, so it needs a Node version with type stripping (22.18+).
+    - name: Set up Node.js
+      uses: actions/setup-node@v7
+      with:
+        node-version: 24
+
+    - name: Generate WakaTime cards
+      shell: bash
+      run: node "$GITHUB_ACTION_PATH/src/main.ts"
+      env:
+        WAKATIME_API_KEY: ${{ inputs.wakatime-api-key }}
+        OUTPUT_DIR: ${{ inputs.output-dir }}
+        CARDS: ${{ inputs.cards }}
+        LANGUAGES_COUNT: ${{ inputs.languages-count }}
+        EXCLUDE_LANGUAGES: ${{ inputs.exclude-languages }}
+        SHOW_AI_COST: ${{ inputs.show-ai-cost }}

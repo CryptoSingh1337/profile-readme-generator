@@ -1,0 +1,33 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - run: pnpm typecheck
+
+      - run: pnpm test
+
+      # Fails if the example cards in the README are out of date with the design.
+      - name: Check example cards are up to date
+        run: |
+          pnpm demo
+          git diff --exit-code -- examples || (echo "::error::examples/ is out of date. Run 'pnpm demo' and commit the result." && exit 1)
