@@ -49,7 +49,7 @@ Put a `profile.json` at the root of your profile repository (`<username>/<userna
 
 ```json
 {
-  "$schema": "https://raw.githubusercontent.com/CryptoSingh1337/profile-readme-generator/main/profile.schema.json",
+  "$schema": "https://raw.githubusercontent.com/CryptoSingh1337/profile-readme-generator/master/profile.schema.json",
   "name": "Ada Lovelace",
   "role": "Backend engineer",
   "location": "London",
