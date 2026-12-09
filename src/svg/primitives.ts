@@ -2,7 +2,13 @@ import { embeddedTextWidth, fontFaces, fontStacks } from './fonts.ts'
 import type { Theme } from './theme.ts'
 
 export const HALF_WIDTH = 480
-export const FULL_WIDTH = 960
+/**
+ * Clear space drawn inside every card's SVG, around the card. The README puts cards edge to edge, so
+ * this is what separates them: 2 × CARD_MARGIN between any two cards, across and down.
+ */
+export const CARD_MARGIN = 8
+/** As wide as two half cards and the gap between them, so a pair lines up with a full card. */
+export const FULL_WIDTH = HALF_WIDTH * 2 + CARD_MARGIN * 2
 export const PAD = 24
 
 export function escapeXml(text: string): string {
@@ -163,7 +169,10 @@ export function cardFrame({
   </g>`
     : ''
 
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${n(height)}" viewBox="0 0 ${width} ${n(height)}" fill="none" role="img" aria-labelledby="card-title card-desc">
+  // The card keeps its own 0..width coordinates; the viewBox adds the clear margin around it.
+  const outerWidth = width + CARD_MARGIN * 2
+  const outerHeight = n(height + CARD_MARGIN * 2)
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${outerWidth}" height="${outerHeight}" viewBox="${-CARD_MARGIN} ${-CARD_MARGIN} ${outerWidth} ${outerHeight}" fill="none" role="img" aria-labelledby="card-title card-desc">
   <title id="card-title">${escapeXml(title)}</title>
   <desc id="card-desc">${escapeXml(description)}</desc>
   <style>${styles(theme, { mono: header || usesMono(body) })}

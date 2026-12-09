@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { CARD_MARGIN } from './svg/primitives.ts'
 
 /** Checks that a rendered card is well-formed SVG with no broken values. */
 export function assertWellFormed(card: string, label: string): void {
@@ -15,5 +16,5 @@ export function assertWellFormed(card: string, label: string): void {
   assert.equal(opened, closed, `${label}: balanced tags`)
 }
 
-/** The height attribute of a rendered card. */
-export const heightOf = (svg: string): number => Number(/^<svg[^>]* height="([\d.]+)"/.exec(svg)?.[1])
+/** The height of a rendered card, without the clear margin its SVG has around it. */
+export const heightOf = (svg: string): number => Number(/^<svg[^>]* height="([\d.]+)"/.exec(svg)?.[1]) - CARD_MARGIN * 2

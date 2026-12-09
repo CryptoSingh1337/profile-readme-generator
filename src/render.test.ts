@@ -18,7 +18,7 @@ import { demoGitHub, demoInput, demoStats, demoSummaries } from './demo-data.ts'
 import type { CommitStats, ContributionDay } from './github.ts'
 import { parseProfile } from './profile.ts'
 import { FONT_NAMES } from './svg/fonts.ts'
-import { measureText, tagWidth } from './svg/primitives.ts'
+import { FULL_WIDTH, measureText, PAD, tagWidth } from './svg/primitives.ts'
 import { ACCENT_NAMES, makeTheme, THEME_NAMES } from './svg/theme.ts'
 import { assertWellFormed, heightOf } from './test-helpers.ts'
 import { authHeader, type Stats } from './wakatime.ts'
@@ -234,7 +234,7 @@ describe('contributions', () => {
     // A leap-length span starting on a Saturday needs 54 columns.
     const svg = renderContributions(calendar('2025-12-06', Array.from({ length: 366 }, (_, index) => index % 4)), dark)
     const xs = [...svg.matchAll(/<circle cx="([\d.]+)"/g)].map((match) => Number(match[1]))
-    assert.ok(Math.max(...xs) < 936, `rightmost dot at ${Math.max(...xs)}`)
+    assert.ok(Math.max(...xs) < FULL_WIDTH - PAD, `rightmost dot at ${Math.max(...xs)}`)
     assert.equal(heightOf(svg), CONTRIBUTIONS_HEIGHT)
   })
 

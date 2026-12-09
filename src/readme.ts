@@ -6,7 +6,7 @@ import { renderDaily } from './cards/daily.ts'
 import { editors } from './cards/editors.ts'
 import { introGreeting, renderIntro } from './cards/intro.ts'
 import { languages, prepareLanguages } from './cards/languages.ts'
-import { LINK_HEIGHT, renderLink } from './cards/link.ts'
+import { LINK_SVG_HEIGHT, renderLink } from './cards/link.ts'
 import { overview } from './cards/overview.ts'
 import { PROJECT_HEIGHT, renderProject } from './cards/project.ts'
 import { renderStack } from './cards/stack.ts'
@@ -42,8 +42,11 @@ export interface CardImage {
 
 export type Block =
   | { kind: 'full'; image: CardImage }
-  /** A centered row: a pair of half cards, or the link buttons. */
-  | { kind: 'row'; images: CardImage[] }
+  /**
+   * A centered row: a pair of half cards, written edge to edge, or the link buttons, which are
+   * `spaced` so there is a gap between them and they can wrap onto more lines.
+   */
+  | { kind: 'row'; images: CardImage[]; spaced: boolean }
   | { kind: 'markdown'; text: string }
   | { kind: 'footer'; html: string }
 
@@ -63,6 +66,10 @@ const WAKA_HALF_CARDS: Record<'overview' | 'ai' | 'languages' | 'editors', { car
 
 /** Sections drawn as half cards, two to a row. Anything else ends the row being filled. */
 const HALF_SECTIONS: ReadonlySet<string> = new Set([...Object.keys(WAKA_HALF_CARDS), 'commit-clock', 'commit-days'])
+
+const FULL_SIZE = 'width="100%"'
+/** A hair under half, so rounding can never make a pair wider than the page and wrap the second card. */
+const HALF_SIZE = 'width="49.95%"'
 
 /** Escapes text for a double-quoted HTML attribute. Apostrophes stay readable. */
 const attr = (text: string): string => text.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
@@ -103,7 +110,7 @@ export function buildBlocks(context: RenderContext): { blocks: Block[]; warnings
     return github
   }
   const full = (name: string, alt: string, render: (theme: Theme) => string, href?: string) =>
-    blocks.push({ kind: 'full', image: { name, alt, size: 'width="100%"', ...(href ? { href } : {}), svg: bothThemes(render) } })
+    blocks.push({ kind: 'full', image: { name, alt, size: FULL_SIZE, ...(href ? { href } : {}), svg: bothThemes(render) } })
 
   // Pairs up half cards; both cards in a pair get the taller one's natural height.
   const flush = () => {
@@ -115,10 +122,11 @@ export function buildBlocks(context: RenderContext): { blocks: Block[]; warnings
         images: pair.map((spec) => ({
           name: spec.name,
           alt: spec.alt,
-          size: 'width="49%"',
+          size: HALF_SIZE,
           ...(spec.href ? { href: spec.href } : {}),
           svg: bothThemes((theme) => spec.render(theme, height)),
         })),
+        spaced: false,
       })
     }
     pending = []
@@ -177,11 +185,12 @@ export function buildBlocks(context: RenderContext): { blocks: Block[]; warnings
             return {
               name: count === 1 ? `link-${link.type}` : `link-${link.type}-${count}`,
               alt: link.sublabel ? `${link.label} ${link.sublabel}` : link.label,
-              size: `height="${LINK_HEIGHT}"`,
+              size: `height="${LINK_SVG_HEIGHT}"`,
               href: link.url,
               svg: bothThemes((theme) => renderLink(link, theme, index * 80)),
             }
           }),
+          spaced: true,
         })
         break
       }
@@ -269,40 +278,44 @@ export function cardFiles(blocks: Block[]): Map<string, string> {
 const cardPath = (cardsHref: string, image: CardImage, theme: ThemeName) =>
   `${cardsHref ? `${cardsHref}/` : ''}${encodeURIComponent(`${image.name}-${theme}.svg`)}`
 
-function picture(image: CardImage, cardsHref: string, indent: string): string {
-  const inner = image.href ? `${indent}  ` : indent
-  const lines = [
-    `${inner}<picture>`,
-    `${inner}  <source media="(prefers-color-scheme: dark)" srcset="${attr(cardPath(cardsHref, image, 'dark'))}">`,
-    `${inner}  <img alt="${attr(image.alt)}" src="${attr(cardPath(cardsHref, image, 'light'))}" ${image.size}>`,
-  ]
-  if (!image.href) return [...lines, `${indent}</picture>`].join('\n')
-  // Whitespace after the <img> inside a link renders as an underlined space beside the card,
-  // so the closing tags follow it directly. Whitespace before the image collapses and is harmless.
-  return `${[`${indent}<a href="${attr(image.href)}">`, ...lines].join('\n')}</picture></a>`
+/**
+ * One card's <img>, linked where set, on one line: whitespace inside a link renders as an underlined
+ * space beside the card. align="top" stops the line from leaving room for text descenders under it.
+ */
+function cardHtml(image: CardImage, src: string, wrap: (img: string) => string = (img) => img): string {
+  const img = wrap(`<img alt="${attr(image.alt)}" src="${attr(src)}" ${image.size} align="top">`)
+  return image.href ? `<a href="${attr(image.href)}">${img}</a>` : img
 }
+
+/**
+ * The HTML of a card block, shared by the README and the preview. Each block is a <div>, which GitHub
+ * gives no margin, so the only space between cards is the clear margin inside their SVGs and every gap
+ * is the same. A pair of half cards is joined by an empty comment, because any whitespace between them
+ * would add a gap and push the second card onto its own line.
+ */
+function blockHtml(block: Extract<Block, { kind: 'full' | 'row' }>, card: (image: CardImage) => string): string {
+  if (block.kind === 'full') return `<div>\n  ${card(block.image)}\n</div>`
+  return `<div align="center">\n  ${block.images.map(card).join(block.spaced ? '\n  ' : '<!--\n  -->')}\n</div>`
+}
+
+const footerHtml = (html: string) => `<p align="center"><sub>${html}</sub></p>`
 
 /**
  * The README. Cards are <picture> elements that switch to the dark SVG in GitHub's dark mode.
  * `cardsHref` is the cards folder relative to the README, e.g. "profile-cards".
  */
 export function toMarkdown(blocks: Block[], cardsHref: string): string {
+  const picture = (image: CardImage) =>
+    cardHtml(
+      image,
+      cardPath(cardsHref, image, 'light'),
+      (img) => `<picture><source media="(prefers-color-scheme: dark)" srcset="${attr(cardPath(cardsHref, image, 'dark'))}">${img}</picture>`,
+    )
   const parts = ['<!-- Generated by profile-readme-generator from profile.json. Edit that file, not this one. -->']
   for (const block of blocks) {
-    switch (block.kind) {
-      case 'full':
-        parts.push(picture(block.image, cardsHref, ''))
-        break
-      case 'row':
-        parts.push(`<p align="center">\n${block.images.map((image) => picture(image, cardsHref, '  ')).join('\n')}\n</p>`)
-        break
-      case 'markdown':
-        parts.push(block.text)
-        break
-      case 'footer':
-        parts.push(`<p align="center"><sub>${block.html}</sub></p>`)
-        break
-    }
+    if (block.kind === 'markdown') parts.push(block.text)
+    else if (block.kind === 'footer') parts.push(footerHtml(block.html))
+    else parts.push(blockHtml(block, picture))
   }
   return `${parts.join('\n\n')}\n`
 }
@@ -312,25 +325,14 @@ export function toMarkdown(blocks: Block[], cardsHref: string): string {
  * Markdown blocks are shown as plain text because there is no markdown renderer here.
  */
 export function toPreviewHtml(blocks: Block[], cardsHref: string): string {
-  const img = (image: CardImage, theme: ThemeName) => {
-    const tag = `<img alt="${attr(image.alt)}" src="${attr(cardPath(cardsHref, image, theme))}" ${image.size}>`
-    return image.href ? `<a href="${attr(image.href)}">${tag}</a>` : tag
-  }
   const readme = (theme: ThemeName) =>
     blocks
       .map((block) => {
-        switch (block.kind) {
-          case 'full':
-            return `<p>${img(block.image, theme)}</p>`
-          case 'row':
-            return `<p align="center">${block.images.map((image) => img(image, theme)).join(' ')}</p>`
-          case 'markdown':
-            return `<pre class="md">${escapeXml(block.text)}</pre>`
-          case 'footer':
-            return `<p align="center"><sub>${block.html}</sub></p>`
-        }
+        if (block.kind === 'markdown') return `<pre class="md">${escapeXml(block.text)}</pre>`
+        if (block.kind === 'footer') return footerHtml(block.html)
+        return blockHtml(block, (image) => cardHtml(image, cardPath(cardsHref, image, theme)))
       })
-      .join('\n      ')
+      .join('\n')
 
   const column = (theme: ThemeName, background: string, ink: string, border: string) => `
     <section style="background:${background};color:${ink}">
@@ -350,9 +352,10 @@ export function toPreviewHtml(blocks: Block[], cardsHref: string): string {
     body { margin: 0; font: 14px/1.5 -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif; display: flex; flex-wrap: wrap; }
     section { flex: 1 1 840px; padding: 24px; }
     h2 { margin: 0 0 12px; font-size: 14px; text-transform: uppercase; letter-spacing: 0.08em; opacity: 0.6; }
-    .readme { max-width: 830px; margin: 0 auto; border: 1px solid; border-radius: 6px; padding: 16px 24px; }
+    /* The README box on a GitHub profile, with the markdown styles that affect the layout. */
+    .readme { max-width: 846px; margin: 0 auto; border: 1px solid; border-radius: 6px; padding: 24px; font-size: 16px; line-height: 1.5; }
     .readme p { margin: 0 0 16px; }
-    .readme img { max-width: 100%; vertical-align: middle; }
+    .readme img { max-width: 100%; box-sizing: content-box; }
     .readme a { color: inherit; }
     .readme sub { opacity: 0.7; }
     .md { white-space: pre-wrap; font-size: 12px; opacity: 0.8; border: 1px dashed; padding: 8px; border-radius: 6px; }

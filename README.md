@@ -8,34 +8,20 @@ A GitHub Action that writes your whole GitHub profile README from one `profile.j
 
 Every card is an animated SVG drawn in two versions, light and dark, and GitHub shows the one that matches the viewer's theme. Cards are set in Inter and JetBrains Mono, embedded in each card, so they look the same everywhere.
 
-<a href="examples/README.md">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="examples/profile-cards/intro-dark.svg">
-    <img alt="Example intro card" src="examples/profile-cards/intro-light.svg" width="100%"></picture></a>
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="examples/profile-cards/overview-dark.svg">
-    <img alt="Example coding activity card" src="examples/profile-cards/overview-light.svg" width="49%">
-  </picture>
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="examples/profile-cards/ai-dark.svg">
-    <img alt="Example AI-assisted coding card" src="examples/profile-cards/ai-light.svg" width="49%">
-  </picture>
-</p>
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="examples/profile-cards/commit-clock-dark.svg">
-    <img alt="Example commit clock card" src="examples/profile-cards/commit-clock-light.svg" width="49%">
-  </picture>
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="examples/profile-cards/commit-days-dark.svg">
-    <img alt="Example commit days card" src="examples/profile-cards/commit-days-light.svg" width="49%">
-  </picture>
-</p>
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="examples/profile-cards/contributions-dark.svg">
-  <img alt="Example contributions card" src="examples/profile-cards/contributions-light.svg" width="100%">
-</picture>
+<div>
+  <a href="examples/README.md"><picture><source media="(prefers-color-scheme: dark)" srcset="examples/profile-cards/intro-dark.svg"><img alt="Example intro card" src="examples/profile-cards/intro-light.svg" width="100%" align="top"></picture></a>
+</div>
+<div align="center">
+  <picture><source media="(prefers-color-scheme: dark)" srcset="examples/profile-cards/overview-dark.svg"><img alt="Example coding activity card" src="examples/profile-cards/overview-light.svg" width="49.95%" align="top"></picture><!--
+  --><picture><source media="(prefers-color-scheme: dark)" srcset="examples/profile-cards/ai-dark.svg"><img alt="Example AI-assisted coding card" src="examples/profile-cards/ai-light.svg" width="49.95%" align="top"></picture>
+</div>
+<div align="center">
+  <picture><source media="(prefers-color-scheme: dark)" srcset="examples/profile-cards/commit-clock-dark.svg"><img alt="Example commit clock card" src="examples/profile-cards/commit-clock-light.svg" width="49.95%" align="top"></picture><!--
+  --><picture><source media="(prefers-color-scheme: dark)" srcset="examples/profile-cards/commit-days-dark.svg"><img alt="Example commit days card" src="examples/profile-cards/commit-days-light.svg" width="49.95%" align="top"></picture>
+</div>
+<div>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="examples/profile-cards/contributions-dark.svg"><img alt="Example contributions card" src="examples/profile-cards/contributions-light.svg" width="100%" align="top"></picture>
+</div>
 
 <sub>Made-up demo data. See the whole generated README in [examples/README.md](examples/README.md), made from [examples/profile.json](examples/profile.json).</sub>
 
