@@ -97,6 +97,9 @@ Run it once from the **Actions** tab (**Run workflow**). The action writes `READ
 > [!WARNING]
 > The action owns `README.md` and overwrites it on every run. Put everything in `profile.json` instead, including free-form text in `{ "markdown": "…" }` layout blocks.
 
+> [!NOTE]
+> GitHub serves README images from `raw.githubusercontent.com`, which caches each file for 5 minutes, and a hard refresh doesn't get past that cache. So for up to 5 minutes after a run, your profile can show the new `README.md` with the previous cards. Normally that only means slightly older numbers. But if an update to this action changed the shape of the cards, the old cards won't fit the new layout: link buttons can look stretched, or cards can touch. Wait a few minutes and reload.
+
 ## `profile.json`
 
 | Key | What it does |
