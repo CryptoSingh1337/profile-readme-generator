@@ -102,7 +102,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: CryptoSingh1337/profile-readme-generator@main
+      - uses: CryptoSingh1337/profile-readme-generator@master
         with:
           wakatime-api-key: ${{ secrets.WAKATIME_API_KEY }}
           github-token: ${{ secrets.GH_TOKEN }} # only for private commits; leave out to use the workflow's token
