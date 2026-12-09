@@ -122,6 +122,7 @@ const TECH_COLORS: Record<string, string> = {
   spring: '#6db33f',
   'spring boot': '#6db33f',
   'spring mvc': '#6db33f',
+  'spring ai': '#6db33f',
   hibernate: '#59666c',
   javafx: '#e76f00',
   grpc: '#3aa8a3',
