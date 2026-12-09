@@ -13,7 +13,8 @@ const warn = (message: string) => console.warn(inActions ? `::warning title=Prof
 
 async function main(): Promise<void> {
   const settings = loadSettings()
-  const profile = await loadProfile(settings.configPath, { githubOwner: settings.githubOwner })
+  // Demo output must be the same everywhere, so it doesn't take the username from the Actions runner.
+  const profile = await loadProfile(settings.configPath, { githubOwner: settings.demo ? undefined : settings.githubOwner })
   const now = new Date()
 
   const wakaNeed = wakaNeeds(profile)
