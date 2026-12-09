@@ -270,14 +270,16 @@ const cardPath = (cardsHref: string, image: CardImage, theme: ThemeName) =>
   `${cardsHref ? `${cardsHref}/` : ''}${encodeURIComponent(`${image.name}-${theme}.svg`)}`
 
 function picture(image: CardImage, cardsHref: string, indent: string): string {
-  const pic = [
-    `${indent}<picture>`,
-    `${indent}  <source media="(prefers-color-scheme: dark)" srcset="${attr(cardPath(cardsHref, image, 'dark'))}">`,
-    `${indent}  <img alt="${attr(image.alt)}" src="${attr(cardPath(cardsHref, image, 'light'))}" ${image.size}>`,
-    `${indent}</picture>`,
-  ].join('\n')
-  if (!image.href) return pic
-  return `${indent}<a href="${attr(image.href)}">\n${picture({ ...image, href: '' }, cardsHref, `${indent}  `)}\n${indent}</a>`
+  const inner = image.href ? `${indent}  ` : indent
+  const lines = [
+    `${inner}<picture>`,
+    `${inner}  <source media="(prefers-color-scheme: dark)" srcset="${attr(cardPath(cardsHref, image, 'dark'))}">`,
+    `${inner}  <img alt="${attr(image.alt)}" src="${attr(cardPath(cardsHref, image, 'light'))}" ${image.size}>`,
+  ]
+  if (!image.href) return [...lines, `${indent}</picture>`].join('\n')
+  // Whitespace after the <img> inside a link renders as an underlined space beside the card,
+  // so the closing tags follow it directly. Whitespace before the image collapses and is harmless.
+  return `${[`${indent}<a href="${attr(image.href)}">`, ...lines].join('\n')}</picture></a>`
 }
 
 /**

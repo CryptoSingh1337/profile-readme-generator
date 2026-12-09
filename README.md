@@ -11,9 +11,7 @@ Every card is an animated SVG drawn in two versions, light and dark, and GitHub 
 <a href="examples/README.md">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="examples/profile-cards/intro-dark.svg">
-    <img alt="Example intro card" src="examples/profile-cards/intro-light.svg" width="100%">
-  </picture>
-</a>
+    <img alt="Example intro card" src="examples/profile-cards/intro-light.svg" width="100%"></picture></a>
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="examples/profile-cards/overview-dark.svg">

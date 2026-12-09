@@ -118,6 +118,12 @@ describe('toMarkdown', () => {
     assert.doesNotMatch(markdown, /<a href="[^"]*">\s*<picture>\s*<source[^>]*overview-dark/)
   })
 
+  it('leaves no whitespace after the image inside a link, which GitHub underlines', () => {
+    const markdown = toMarkdown(build().blocks, 'profile-cards')
+    assert.match(markdown, /src="profile-cards\/link-github-light\.svg" height="40"><\/picture><\/a>\n/)
+    assert.doesNotMatch(markdown, /\s(<\/picture>)?<\/a>/)
+  })
+
   it('escapes attributes and keeps markdown blocks as written', () => {
     const profile = parseProfile({
       name: 'A "quoted" <name>',
