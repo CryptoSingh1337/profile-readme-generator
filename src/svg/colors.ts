@@ -110,6 +110,7 @@ const MODEL_COLORS: Record<string, string> = {
 const TECH_COLORS: Record<string, string> = {
   react: '#61dafb',
   'next.js': '#000000',
+  'nuxt.js': '#00dc82',
   'node.js': '#5fa04e',
   express: '#000000',
   angular: '#dd0031',
@@ -124,6 +125,7 @@ const TECH_COLORS: Record<string, string> = {
   hibernate: '#59666c',
   javafx: '#e76f00',
   grpc: '#3aa8a3',
+  antlr: '#e04d37',
   postgresql: '#4169e1',
   postgres: '#4169e1',
   mysql: '#4479a1',
@@ -149,6 +151,7 @@ const TECH_COLORS: Record<string, string> = {
   firebase: '#ffca28',
   vercel: '#000000',
   opentelemetry: '#f5a800',
+  grafana: '#f46800',
 }
 
 const FALLBACK_PALETTE = [
