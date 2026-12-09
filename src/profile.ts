@@ -288,7 +288,8 @@ export function deriveInitials(name: string): string {
   return letters.toUpperCase() || 'HI'
 }
 
-const TOKEN_PATTERN = /\{([^{}\s]+)\}/g
+/** A `{token}` placeholder in terminal text. */
+export const TOKEN_PATTERN = /\{([^{}\s]+)\}/g
 
 /** The `{token}` names used in a string. */
 export const tokensIn = (text: string): string[] => [...text.matchAll(TOKEN_PATTERN)].map((match) => match[1]!)
@@ -505,12 +506,11 @@ export function expandLayout(profile: Profile): ExpandedLayoutItem[] {
   })
 }
 
-/** Which GitHub data the profile needs: the contribution calendar, and commit times for the commit cards. */
-export function githubNeeds(profile: Profile): { calendar: boolean; commits: boolean; reasons: string[] } {
+/** Which GitHub cards the profile uses, and whether they need commit times (the commit cards do). */
+export function githubNeeds(profile: Profile): { commits: boolean; reasons: string[] } {
   const layout = expandLayout(profile)
   const cards = GITHUB_CARDS.filter((card) => layout.includes(card))
   return {
-    calendar: cards.includes('contributions'),
     commits: cards.includes('commit-clock') || cards.includes('commit-days'),
     reasons: cards.map((card) => `the ${card} card`),
   }

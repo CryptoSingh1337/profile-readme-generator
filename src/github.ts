@@ -89,13 +89,8 @@ export interface GitHubActivity {
   calendar: ContributionDay[]
   /** When each commit was authored; GitHub gives these in UTC. */
   commitTimes: Date[]
-  /** Repositories with commits in the period that the token can read. */
-  repositories: number
-  privateRepositories: number
   /** Private contributions the token can't see: counted in the calendar, missing from the commit cards. */
   restricted: number
-  /** True when the query limit was reached before every commit was read. */
-  truncated: boolean
 }
 
 const LEVELS: Record<string, number> = { NONE: 0, FIRST_QUARTILE: 1, SECOND_QUARTILE: 2, THIRD_QUARTILE: 3, FOURTH_QUARTILE: 4 }
@@ -108,7 +103,7 @@ interface UserQuery {
     contributionsCollection: {
       restrictedContributionsCount: number
       contributionCalendar: { weeks: { contributionDays: { date: string; contributionCount: number; contributionLevel: string }[] }[] }
-      commitContributionsByRepository: { repository: { owner: { login: string }; name: string; isPrivate: boolean } }[]
+      commitContributionsByRepository: { repository: { owner: { login: string }; name: string } }[]
     }
   } | null
 }
@@ -119,7 +114,7 @@ const USER_QUERY = `query ($login: String!, $from: DateTime!, $to: DateTime!) {
     contributionsCollection(from: $from, to: $to) {
       restrictedContributionsCount
       contributionCalendar { weeks { contributionDays { date contributionCount contributionLevel } } }
-      commitContributionsByRepository(maxRepositories: 100) { repository { owner { login } name isPrivate } }
+      commitContributionsByRepository(maxRepositories: 100) { repository { owner { login } name } }
     }
   }
 }`
@@ -201,14 +196,7 @@ export async function getGitHubActivity(
   if (unreadable > 0) {
     console.warn(`Could not read the commits of ${unreadable} ${unreadable === 1 ? 'repository' : 'repositories'} (${[...errorTypes].join(', ') || 'no access'}); they are left out of the commit cards.`)
   }
-  return {
-    calendar,
-    commitTimes,
-    repositories: repositories.length - unreadable,
-    privateRepositories: repositories.filter((repository) => repository.isPrivate).length,
-    restricted: collection.restrictedContributionsCount,
-    truncated: queue.length > 0,
-  }
+  return { calendar, commitTimes, restricted: collection.restrictedContributionsCount }
 }
 
 /** Commits per hour of the day (0–23) and per weekday (Monday first) in a timezone. */

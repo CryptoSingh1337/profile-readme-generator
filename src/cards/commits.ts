@@ -1,44 +1,36 @@
 import { formatInteger } from '../format.ts'
 import type { CommitStats } from '../github.ts'
 import { dotMatrixText } from '../svg/dotmatrix.ts'
-import { blockColumn, cardFrame, emptyMessage, escapeXml, HALF_WIDTH, n, PAD, segmentedMeter } from '../svg/primitives.ts'
+import { blockColumn, cardFrame, delayStyle, EMPTY_HEIGHT, emptyCard, escapeXml, HALF_WIDTH, n, PAD, segmentedMeter } from '../svg/primitives.ts'
 import type { Theme } from '../svg/theme.ts'
+import type { PreparedCard } from './types.ts'
 
 export const COMMIT_CARD_HEIGHT = 356
-const EMPTY_HEIGHT = 140
 const BADGE = 'last 12 months'
 const RIGHT = HALF_WIDTH - PAD
 const LED_PITCH = 4.4
 
 /** Commit cards are as tall as their content, or a short empty state when there are no commits. */
-export const commitCardHeight = (stats: CommitStats): number => (stats.total > 0 ? COMMIT_CARD_HEIGHT : EMPTY_HEIGHT)
+const commitCardHeight = (stats: CommitStats): number => (stats.total > 0 ? COMMIT_CARD_HEIGHT : EMPTY_HEIGHT)
 
 const sum = (values: number[]): number => values.reduce((total, value) => total + value, 0)
 const percent = (part: number, total: number): string => `${total > 0 ? Math.round((part / total) * 100) : 0}%`
 const commits = (count: number): string => `${formatInteger(count)} ${count === 1 ? 'commit' : 'commits'}`
 const hour = (value: number): string => `${String(value).padStart(2, '0')}:00`
 
-function empty(theme: Theme, title: string, height: number): string {
-  return cardFrame({
-    theme,
-    height,
-    title,
-    badge: BADGE,
-    description: 'No commits in the last 12 months.',
-    body: emptyMessage(HALF_WIDTH, (height + 52) / 2 + 4, 'No commits in the last 12 months'),
-  })
-}
+const empty = (theme: Theme, title: string, height: number): string =>
+  emptyCard({ theme, height, title, badge: BADGE, message: 'No commits in the last 12 months' })
 
 /** The LED headline, a figure on the right and a line under it: the top of both commit cards. */
 function headline(theme: Theme, { id, led, label, value, line }: { id: string; led: string; label: string; value: string; line: string }): string {
-  const text = dotMatrixText(theme, { id, text: led, x: PAD, y: 70, pitch: LED_PITCH, color: theme.accent, background: theme.background, delay: 120 })
+  const text = dotMatrixText(theme, { id, text: led, x: PAD, y: 70, pitch: LED_PITCH, delay: 120 })
   return `
   ${text.svg}
-  <g class="fade" style="animation-delay:60ms">
+  <g class="fade"${delayStyle(60)}>
     <text x="${RIGHT}" y="78" text-anchor="end" class="lbl">${escapeXml(label.toUpperCase())}</text>
     <text x="${RIGHT}" y="101" text-anchor="end" class="val">${escapeXml(value)}</text>
   </g>
-  <g class="fade" style="animation-delay:300ms"><text x="${PAD}" y="128" class="mt">${escapeXml(line.toUpperCase())}</text></g>`
+  <g class="fade"${delayStyle(300)}><text x="${PAD}" y="128" class="mt">${escapeXml(line.toUpperCase())}</text></g>`
 }
 
 /** A ruled row: name, optional range, meter, count and share. The top row is bold and lit in the accent. */
@@ -48,7 +40,7 @@ function row(
 ): string {
   const strong = top ? ' style="font-weight:650"' : ''
   return `
-  <g class="fade"${delay > 0 ? ` style="animation-delay:${delay}ms"` : ''}>
+  <g class="fade"${delayStyle(delay)}>
     <text x="${PAD}" y="${n(y)}" class="nm"${strong}>${escapeXml(name)}</text>${range ? `<text x="96" y="${n(y)}" class="mt">${escapeXml(range)}</text>` : ''}
     ${segmentedMeter({ x: meterX, y: y - 8, width: 352 - meterX, height: 8, fraction, color: top ? theme.accent : theme.text, opacity: top ? 1 : 0.8, theme, delay: delay + 60 })}
     <text x="404" y="${n(y)}" text-anchor="end" class="mt">${formatInteger(count)}</text>
@@ -128,7 +120,7 @@ export function renderCommitClock(stats: CommitStats, theme: Theme, height = com
     line: `Peak ${hour(peak)} · ${commits(max)}`,
   })}
   ${columns}
-  <g class="fade" style="animation-delay:200ms">${ticks}</g>${rows}`
+  <g class="fade"${delayStyle(200)}>${ticks}</g>${rows}`
 
   return cardFrame({
     theme,
@@ -183,4 +175,10 @@ export function renderCommitDays(stats: CommitStats, theme: Theme, height = comm
     description: `Most commits are made on ${WEEKDAYS[busiest]}: ${formatInteger(max)} of ${commits(total)} in the last 12 months (${percent(max, total)}); weekends ${percent(weekend, total)}. ${WEEKDAYS.map((day, index) => `${day} ${percent(weekdays[index]!, total)}`).join(', ')}.`,
     body,
   })
+}
+
+/** The commit clock or commit days card, ready to draw at its row's height. */
+export function prepareCommitCard(kind: 'commit-clock' | 'commit-days', stats: CommitStats): PreparedCard {
+  const render = kind === 'commit-clock' ? renderCommitClock : renderCommitDays
+  return { naturalHeight: commitCardHeight(stats), render: (theme, height) => render(stats, theme, height) }
 }

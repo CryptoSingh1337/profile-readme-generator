@@ -120,8 +120,8 @@ describe('layout and WakaTime needs', () => {
   })
 
   it('needs GitHub data only for its cards, and commit times only for the commit cards', () => {
-    assert.deepEqual(githubNeeds(parse({ name: 'A', layout: ['intro'] })), { calendar: false, commits: false, reasons: [] })
-    assert.deepEqual(githubNeeds(parse({ name: 'A', layout: ['contributions'] })), { calendar: true, commits: false, reasons: ['the contributions card'] })
+    assert.deepEqual(githubNeeds(parse({ name: 'A', layout: ['intro'] })), { commits: false, reasons: [] })
+    assert.deepEqual(githubNeeds(parse({ name: 'A', layout: ['contributions'] })), { commits: false, reasons: ['the contributions card'] })
     assert.equal(githubNeeds(parse({ name: 'A', layout: ['commit-days'] })).commits, true)
   })
 

@@ -1,5 +1,4 @@
-import type { CardInput } from './cards/types.ts'
-import type { GitHubInput } from './generate.ts'
+import type { CardInput, GitHubInput } from './cards/types.ts'
 import type { DaySummary, StatItem, Stats } from './wakatime.ts'
 
 /**

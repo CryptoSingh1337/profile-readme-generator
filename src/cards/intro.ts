@@ -1,6 +1,6 @@
 import type { Profile } from '../profile.ts'
 import { ghostPattern, ledPanel, panelFrame, panelGrid, type LedPanelOptions } from '../svg/dotmatrix.ts'
-import { cardFrame, escapeXml, fitText, FULL_WIDTH, measureText, n, revealX, TAG_HEIGHT, tagFlow, wrapText } from '../svg/primitives.ts'
+import { cardFrame, delayStyle, escapeXml, fitText, FULL_WIDTH, measureText, n, revealX, TAG_HEIGHT, tagFlow, wrapText } from '../svg/primitives.ts'
 import type { Theme } from '../svg/theme.ts'
 
 const TEXT_X = 40
@@ -43,6 +43,12 @@ function avatarPanel(theme: Theme, avatar: string, mode: 'photo' | 'dots', box: 
   return `${panelFrame(theme, box)}${ghostPattern('avatar-ghost', theme, grid.left, grid.top, pitch, pitch * 0.36)}${defs}<rect x="${n(grid.left)}" y="${n(grid.top)}" width="${n(gridWidth)}" height="${n(gridHeight)}" fill="url(#avatar-ghost)" mask="url(#avatar-outside)"/>${photo}${revealX({ x: grid.left, y: grid.top, width: gridWidth, height: gridHeight, steps: grid.columns, duration: grid.columns * 28, delay: box.delay ?? 0, fill: theme.panel })}`
 }
 
+/** "Hi, I'm Ada. Engineer in London.": the intro in a sentence, for its description and alt text. */
+export function introGreeting(profile: Profile): string {
+  const about = [profile.role, profile.location && `in ${profile.location}`].filter(Boolean).join(' ')
+  return `Hi, I'm ${profile.name}.${about ? ` ${about}.` : ''}`
+}
+
 /**
  * The hero card: "Hi, I'm …", role and location, an optional tagline and bio, highlight tags, and a
  * logo panel on the right with the initials in LED dots or the GitHub avatar.
@@ -53,7 +59,7 @@ export function renderIntro(profile: Profile, theme: Theme, avatar: string | nul
   const nameWidth = measureText(theme, profile.name, { size: 1, weight: 800, letterSpacing: -0.025, estimate: 0.62 })
   const nameSize = Math.min(50, (TEXT_MAX_X - TEXT_X) / nameWidth)
   let body = `
-  <g class="fade" style="animation-delay:60ms">
+  <g class="fade"${delayStyle(60)}>
     <text x="${TEXT_X}" y="72" class="lbl">HI, I’M</text>
     <text x="${TEXT_X - 2}" y="124" style="font-size:${n(nameSize)}px;font-weight:800;letter-spacing:-0.025em;fill:${theme.text}">${escapeXml(profile.name)}</text>
   </g>`
@@ -77,7 +83,7 @@ export function renderIntro(profile: Profile, theme: Theme, avatar: string | nul
     y += (lines.length - 1) * 21
   }
   body += `
-  <g class="fade" style="animation-delay:180ms">${details}</g>`
+  <g class="fade"${delayStyle(180)}>${details}</g>`
 
   let bottom = y + 6
   if (profile.highlights.length > 0) {
@@ -98,14 +104,13 @@ export function renderIntro(profile: Profile, theme: Theme, avatar: string | nul
       : ledPanel(theme, profile.initials, { ...box, pitch: 7 })
   }`
 
-  const about = [profile.role, profile.location && `in ${profile.location}`].filter(Boolean).join(' ')
   return cardFrame({
     theme,
     width: FULL_WIDTH,
     height,
     header: false,
     title: profile.name,
-    description: `Hi, I'm ${profile.name}.${about ? ` ${about}.` : ''}${profile.bio ? ` ${profile.bio}` : ''}`,
+    description: `${introGreeting(profile)}${profile.bio ? ` ${profile.bio}` : ''}`,
     body,
   })
 }

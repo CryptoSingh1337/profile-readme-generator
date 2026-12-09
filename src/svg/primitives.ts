@@ -88,7 +88,13 @@ export function wrapText(theme: Theme, text: string, maxWidth: number, style: Te
 
 /** Classes set in the monospace font. A card that uses none of them doesn't embed it. */
 const MONO_CLASSES = ['ttl', 'bdg', 'lbl', 'mt', 'pc', 'tm', 'empty']
-const usesMono = (svg: string): boolean => new RegExp(`class="(?:[^"]* )?(?:${MONO_CLASSES.join('|')})(?:[ "])`).test(svg)
+const MONO_CLASS = new RegExp(`class="(?:[^"]* )?(?:${MONO_CLASSES.join('|')})(?:[ "])`)
+const usesMono = (svg: string): boolean => MONO_CLASS.test(svg)
+
+/** The .lbl class, for measuring. */
+export const LABEL_TEXT: TextStyle = { size: 10.5, mono: true, letterSpacing: 0.1 }
+/** The .mt class, for measuring. */
+export const META_TEXT: TextStyle = { size: 11.5, mono: true }
 
 function styles(theme: Theme, { mono }: { mono: boolean }): string {
   const { sans, mono: monoStack } = fontStacks(theme.font)
@@ -346,30 +352,70 @@ export function tag(theme: Theme, x: number, y: number, label: string, color: st
   return `<rect x="${n(x + 0.5)}" y="${n(y + 0.5)}" width="${tagWidth(theme, label) - 1}" height="${height - 1}" rx="6" fill="${theme.panel}" stroke="${theme.line}"/>${keySquare(x + 11, y + height / 2 - 3, color, 6)}<text x="${n(x + 23)}" y="${n(y + height / 2 + 4.3)}" class="nm" style="font-size:12.5px">${escapeXml(label)}</text>`
 }
 
-/** Lays tags out left to right from `x`, wrapping before `maxX`. Returns the markup and the y of the last row. */
+/**
+ * Lays tags out left to right from `x`, wrapping before `maxX`; tags past `maxRows` rows are left out.
+ * Returns the markup and the y of the last row.
+ */
 export function tagFlow(
   theme: Theme,
   tags: { label: string; color: string }[],
-  { x, y, maxX, gap = 8, delay = 0, step = 25 }: { x: number; y: number; maxX: number; gap?: number; delay?: number; step?: number },
+  {
+    x,
+    y,
+    maxX,
+    gap = 8,
+    delay = 0,
+    step = 25,
+    maxRows = Infinity,
+  }: { x: number; y: number; maxX: number; gap?: number; delay?: number; step?: number; maxRows?: number },
 ): { svg: string; lastRowY: number } {
   let svg = ''
   let cx = x
   let cy = y
-  tags.forEach(({ label, color }, index) => {
+  let rows = 1
+  for (const [index, { label, color }] of tags.entries()) {
     const text = fitText(theme, label, maxX - x - 32, TAG_TEXT)
     const width = tagWidth(theme, text)
     if (cx + width > maxX && cx > x) {
+      if (++rows > maxRows) break
       cx = x
       cy += TAG_HEIGHT + gap
     }
     svg += `<g class="fade"${delayStyle(delay + index * step)}>${tag(theme, cx, cy, text, color)}</g>`
     cx += width + gap
-  })
+  }
   return { svg, lastRowY: cy }
 }
 
-/** Centered message for cards with nothing to show. */
-export function emptyMessage(width: number, y: number, message: string): string {
-  return `
-  <text class="empty fade" x="${width / 2}" y="${n(y)}" text-anchor="middle" style="animation-delay:150ms">${escapeXml(message.toUpperCase())}</text>`
+/** Height of a card with nothing to show, unless the card beside it is taller. */
+export const EMPTY_HEIGHT = 140
+
+/** A card with nothing to show: the usual header and a message centered under it. */
+export function emptyCard({
+  theme,
+  width = HALF_WIDTH,
+  height = EMPTY_HEIGHT,
+  title,
+  badge,
+  message,
+  description = `${message}.`,
+}: {
+  theme: Theme
+  width?: number
+  height?: number
+  title: string
+  badge: string
+  message: string
+  description?: string
+}): string {
+  return cardFrame({
+    theme,
+    width,
+    height,
+    title,
+    badge,
+    description,
+    body: `
+  <text class="empty fade" x="${width / 2}" y="${n((height + 52) / 2 + 4)}" text-anchor="middle"${delayStyle(150)}>${escapeXml(message.toUpperCase())}</text>`,
+  })
 }

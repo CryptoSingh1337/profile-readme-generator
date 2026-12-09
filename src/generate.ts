@@ -1,14 +1,16 @@
 import { mkdir, readdir, rm, writeFile } from 'node:fs/promises'
 import path from 'node:path'
-import type { CardInput } from './cards/types.ts'
+import type { CardInput, GitHubInput } from './cards/types.ts'
 import type { Settings } from './config.ts'
-import { bucketCommits, getGitHubActivity, type CommitStats, type ContributionDay, type GitHubActivity } from './github.ts'
+import { bucketCommits, getGitHubActivity, type GitHubActivity } from './github.ts'
+import { GITHUB_CARDS, WAKATIME_CARDS } from './profile.ts'
 import { cardFiles, toMarkdown, toPreviewHtml, type Block } from './readme.ts'
 import { getAllTimeSinceToday, getLast7DaysStats, getLast7DaysSummaries } from './wakatime.ts'
 
+const CARD_NAMES = ['intro', 'link-[a-z0-9-]+', ...WAKATIME_CARDS, ...GITHUB_CARDS, 'terminal', 'currently', 'stack', 'project-\\d+']
+
 /** Card files the generator writes. Stale-card cleanup only ever deletes files matching this. */
-export const CARD_FILE =
-  /^(?:intro|link-[a-z0-9-]+|overview|ai|languages|editors|daily|commit-clock|commit-days|contributions|terminal|currently|stack|project-\d+)-(?:light|dark)\.svg$/
+export const CARD_FILE = new RegExp(`^(?:${CARD_NAMES.join('|')})-(?:light|dark)\\.svg$`)
 
 export async function fetchWakaData(apiKey: string, { summaries }: { summaries: boolean }, now = new Date()): Promise<CardInput> {
   const [allTime, stats, days] = await Promise.all([
@@ -17,13 +19,6 @@ export async function fetchWakaData(apiKey: string, { summaries }: { summaries: 
     summaries ? getLast7DaysSummaries(apiKey) : Promise.resolve(undefined),
   ])
   return { allTime, stats, now, ...(days ? { summaries: days } : {}) }
-}
-
-/** What the GitHub cards draw. Commit times are already counted in the profile's timezone. */
-export interface GitHubInput {
-  calendar: ContributionDay[]
-  commits: CommitStats
-  timeZone: string
 }
 
 export async function fetchGitHubData(login: string, token: string, { commits }: { commits: boolean }, now = new Date()): Promise<GitHubActivity> {

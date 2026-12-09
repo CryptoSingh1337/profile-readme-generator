@@ -1,10 +1,9 @@
 import { formatInteger, formatLongDate, formatShortDate } from '../format.ts'
 import type { ContributionDay } from '../github.ts'
-import { cardFrame, cells, emptyMessage, escapeXml, FULL_WIDTH, n, PAD, revealX } from '../svg/primitives.ts'
+import { cardFrame, cells, delayStyle, emptyCard, escapeXml, FULL_WIDTH, n, PAD, revealX } from '../svg/primitives.ts'
 import type { Theme } from '../svg/theme.ts'
 
 export const CONTRIBUTIONS_HEIGHT = 324
-const EMPTY_HEIGHT = 140
 const GRID_X = 64
 const GRID_Y = 88
 const MAX_PITCH = 16.4
@@ -46,12 +45,7 @@ export function summarizeContributions(calendar: ContributionDay[]): Contributio
 export function renderContributions(calendar: ContributionDay[], theme: Theme): string {
   const frame = { theme, width: FULL_WIDTH, title: 'Contributions', badge: 'last 12 months' }
   if (calendar.length === 0) {
-    return cardFrame({
-      ...frame,
-      height: EMPTY_HEIGHT,
-      description: 'No contribution calendar is available.',
-      body: emptyMessage(FULL_WIDTH, 100, 'No contributions yet'),
-    })
+    return emptyCard({ ...frame, message: 'No contributions yet', description: 'No contribution calendar is available.' })
   }
 
   // Place each day: rows are weekdays (Sunday first), a new column starts every Sunday.
@@ -94,10 +88,10 @@ export function renderContributions(calendar: ContributionDay[], theme: Theme): 
   const gridWidth = columns * pitch
 
   const body = `
-  <g class="fade" style="animation-delay:60ms">${months}${weekdays}</g>
+  <g class="fade"${delayStyle(60)}>${months}${weekdays}</g>
   ${dots}
   ${revealX({ x: GRID_X, y: GRID_Y - 1, width: gridWidth + 1, height: 7 * pitch + 2, steps: columns, duration: columns * 18, delay: 150, fill: theme.background })}
-  <g class="fade" style="animation-delay:400ms"><text x="${PAD}" y="226" class="mt">${escapeXml(`${formatLongDate(first)} – ${formatLongDate(last)}`.toUpperCase())}</text>${key}</g>
+  <g class="fade"${delayStyle(400)}><text x="${PAD}" y="226" class="mt">${escapeXml(`${formatLongDate(first)} – ${formatLongDate(last)}`.toUpperCase())}</text>${key}</g>
   ${cells(
     theme,
     [

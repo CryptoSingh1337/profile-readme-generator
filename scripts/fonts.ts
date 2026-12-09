@@ -16,8 +16,7 @@ const CDN = 'https://cdn.jsdelivr.net/npm'
 const OUT = new URL('../fonts/', import.meta.url)
 
 interface Family {
-  dir: string
-  /** Fontsource package id, e.g. "inter". */
+  /** Fontsource package id, e.g. "inter"; also the folder under fonts/. */
   id: string
   /** Static weights to measure. */
   weights: number[]
@@ -25,8 +24,8 @@ interface Family {
 }
 
 const FAMILIES: Family[] = [
-  { dir: 'inter', id: 'inter', weights: [400, 500, 600, 700, 800], monospace: false },
-  { dir: 'jetbrains-mono', id: 'jetbrains-mono', weights: [400, 600], monospace: true },
+  { id: 'inter', weights: [400, 500, 600, 700, 800], monospace: false },
+  { id: 'jetbrains-mono', weights: [400, 600], monospace: true },
 ]
 
 async function download(url: string): Promise<Buffer> {
@@ -157,7 +156,7 @@ function advanceWidths(tables: Map<string, Buffer>): { unitsPerEm: number; byCha
 }
 
 for (const family of FAMILIES) {
-  const dir = new URL(`${family.dir}/`, OUT)
+  const dir = new URL(`${family.id}/`, OUT)
   await mkdir(dir, { recursive: true })
 
   const variableName = `${family.id}-latin-wght-normal.woff2`
@@ -188,5 +187,5 @@ for (const family of FAMILIES) {
     metrics = { unitsPerEm, weights: family.weights, advances }
   }
   await writeFile(new URL('metrics.json', dir), `${JSON.stringify(metrics)}\n`)
-  console.log(`${family.dir}: ${variableName} (${(variable.length / 1024).toFixed(1)} KB, ${axes.join(', ')}), ${chars.length} characters measured`)
+  console.log(`${family.id}: ${variableName} (${(variable.length / 1024).toFixed(1)} KB, ${axes.join(', ')}), ${chars.length} characters measured`)
 }

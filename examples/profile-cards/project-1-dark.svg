@@ -38,7 +38,7 @@
     <line x1="24" y1="50.5" x2="456" y2="50.5" stroke="#27272b"/>
   </g>
 
-  <g class="fade" style="animation-delay:80ms"><text x="24" y="88" style="font-size:20px;font-weight:700;letter-spacing:-0.01em;fill:#ededed">pgqueue</text><path d="M444 86l10-10m-7 0h7v7" stroke="#ededed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></g>
+  <g class="fade" style="animation-delay:80ms"><text x="24" y="88" class="val">pgqueue</text><path d="M444 86l10-10m-7 0h7v7" stroke="#ededed" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></g>
   <g class="fade" style="animation-delay:160ms"><text x="24" y="116" class="bio">A durable job queue on top of Postgres, with retries, priorities,</text><text x="24" y="136" class="bio">cron schedules and a small web dashboard.</text></g>
   <g class="fade" style="animation-delay:240ms"><rect x="24.5" y="150.5" width="48" height="27" rx="6" fill="#121214" stroke="#27272b"/><rect x="35" y="161" width="6" height="6" rx="1.5" fill="#00add8"/><text x="47" y="168.3" class="nm" style="font-size:12.5px">Go</text></g><g class="fade" style="animation-delay:310ms"><rect x="81.5" y="150.5" width="103" height="27" rx="6" fill="#121214" stroke="#27272b"/><rect x="92" y="161" width="6" height="6" rx="1.5" fill="#4169e1"/><text x="104" y="168.3" class="nm" style="font-size:12.5px">PostgreSQL</text></g><g class="fade" style="animation-delay:380ms"><rect x="193.5" y="150.5" width="74" height="27" rx="6" fill="#121214" stroke="#27272b"/><rect x="204" y="161" width="6" height="6" rx="1.5" fill="#2496ed"/><text x="216" y="168.3" class="nm" style="font-size:12.5px">Docker</text></g>
 </svg>

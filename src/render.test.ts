@@ -26,6 +26,7 @@ import { authHeader, type Stats } from './wakatime.ts'
 const options: CardOptions = { cards: [], languagesCount: 6, excludeLanguages: [], showAiCost: false }
 const dark = makeTheme('dark', 'mono')
 const HALF: Record<string, HalfCard> = { overview, ai, languages, editors }
+const totals = { total: 50 * 3600, dailyAverage: 7 * 3600 }
 
 const profile = parseProfile({
   name: 'Ada Lovelace',
@@ -45,31 +46,29 @@ describe('cards', () => {
   it('render valid SVG in every accent, mode and font', () => {
     const github = demoGitHub()
     for (const [accent, mode, font] of ACCENT_NAMES.flatMap((a) => THEME_NAMES.flatMap((m) => FONT_NAMES.map((f) => [a, m, f] as const)))) {
-      {
-        const theme = makeTheme(mode, accent, font)
-        const label = `${accent}/${mode}/${font}`
-        assertWellFormed(renderCommitClock(github.commits, theme), `commit clock ${label}`)
-        assertWellFormed(renderCommitDays(github.commits, theme), `commit days ${label}`)
-        assertWellFormed(renderContributions(github.calendar, theme), `contributions ${label}`)
-        for (const [name, card] of Object.entries(HALF)) assertWellFormed(card.render(demoInput(), theme, options), `${name} ${label}`)
-        assertWellFormed(renderDaily(demoSummaries(), theme), `daily ${label}`)
-        assertWellFormed(renderIntro(profile, theme, null), `intro ${label}`)
-        assertWellFormed(renderIntro({ ...profile, logo: 'photo' }, theme, 'data:image/png;base64,AAAA'), `intro photo ${label}`)
-        assertWellFormed(renderIntro({ ...profile, logo: 'dots' }, theme, 'data:image/png;base64,AAAA'), `intro dots ${label}`)
-        assertWellFormed(renderLink(profile.links[0]!, theme), `link ${label}`)
-        assertWellFormed(renderTerminal(profile.terminal!, theme, { total_hours: '1 hr', since: 'Oct 2024' }), `terminal ${label}`)
-        assertWellFormed(renderCurrently(profile.currently, theme), `currently ${label}`)
-        assertWellFormed(renderStack(profile.stack, theme), `stack ${label}`)
-        assertWellFormed(renderProject(profile.projects[0]!, theme), `project ${label}`)
-      }
+      const theme = makeTheme(mode, accent, font)
+      const label = `${accent}/${mode}/${font}`
+      assertWellFormed(renderCommitClock(github.commits, theme), `commit clock ${label}`)
+      assertWellFormed(renderCommitDays(github.commits, theme), `commit days ${label}`)
+      assertWellFormed(renderContributions(github.calendar, theme), `contributions ${label}`)
+      for (const [name, card] of Object.entries(HALF)) assertWellFormed(card.prepare(demoInput(), options).render(theme), `${name} ${label}`)
+      assertWellFormed(renderDaily(demoSummaries(), theme, totals), `daily ${label}`)
+      assertWellFormed(renderIntro(profile, theme, null), `intro ${label}`)
+      assertWellFormed(renderIntro({ ...profile, logo: 'photo' }, theme, 'data:image/png;base64,AAAA'), `intro photo ${label}`)
+      assertWellFormed(renderIntro({ ...profile, logo: 'dots' }, theme, 'data:image/png;base64,AAAA'), `intro dots ${label}`)
+      assertWellFormed(renderLink(profile.links[0]!, theme), `link ${label}`)
+      assertWellFormed(renderTerminal(profile.terminal!, theme, { total_hours: '1 hr', since: 'Oct 2024' }), `terminal ${label}`)
+      assertWellFormed(renderCurrently(profile.currently, theme), `currently ${label}`)
+      assertWellFormed(renderStack(profile.stack, theme), `stack ${label}`)
+      assertWellFormed(renderProject(profile.projects[0]!, theme), `project ${label}`)
     }
   })
 
   it('draw half cards at the height they are given', () => {
     for (const [name, card] of Object.entries(HALF)) {
-      const natural = card.naturalHeight(demoInput(), options)
-      assert.equal(heightOf(card.render(demoInput(), dark, options)), natural, `${name} natural`)
-      assert.equal(heightOf(card.render(demoInput(), dark, options, natural + 40)), natural + 40, `${name} taller`)
+      const natural = card.prepare(demoInput(), options).naturalHeight
+      assert.equal(heightOf(card.prepare(demoInput(), options).render(dark)), natural, `${name} natural`)
+      assert.equal(heightOf(card.prepare(demoInput(), options).render(dark, natural + 40)), natural + 40, `${name} taller`)
     }
     assert.equal(heightOf(renderProject(profile.projects[0]!, dark)), PROJECT_HEIGHT)
   })
@@ -80,11 +79,11 @@ describe('cards', () => {
       editors: [{ ...demoStats().editors[0]!, name: "Tom's <Editor>" }],
     })
     for (const [name, card] of Object.entries(HALF)) {
-      const svg = card.render(input, dark, options)
+      const svg = card.prepare(input, options).render(dark)
       assertWellFormed(svg, name)
       assert.doesNotMatch(svg, /C<&>|<Editor>/)
     }
-    assert.match(languages.render(input, dark, options), /C&lt;&amp;&gt;&quot;/)
+    assert.match(languages.prepare(input, options).render(dark), /C&lt;&amp;&gt;&quot;/)
   })
 
   it('escapes text from profile.json', () => {
@@ -108,45 +107,45 @@ describe('cards', () => {
       ai_sessions: 0,
       ai_model_breakdown: [],
     })
-    for (const [name, card] of Object.entries(HALF)) assertWellFormed(card.render(input, dark, options), name)
-    assert.match(languages.render(input, dark, options), /NO CODING ACTIVITY IN THE LAST 7 DAYS/)
-    assert.match(editors.render(input, dark, options), /NO CODING ACTIVITY IN THE LAST 7 DAYS/)
-    assert.match(ai.render(input, dark, options), /NO AI-ASSISTED CODING IN THE LAST 7 DAYS/)
-    assert.match(overview.render(input, dark, options), /—/)
+    for (const [name, card] of Object.entries(HALF)) assertWellFormed(card.prepare(input, options).render(dark), name)
+    assert.match(languages.prepare(input, options).render(dark), /NO CODING ACTIVITY IN THE LAST 7 DAYS/)
+    assert.match(editors.prepare(input, options).render(dark), /NO CODING ACTIVITY IN THE LAST 7 DAYS/)
+    assert.match(ai.prepare(input, options).render(dark), /NO AI-ASSISTED CODING IN THE LAST 7 DAYS/)
+    assert.match(overview.prepare(input, options).render(dark), /—/)
     const zeroDays = demoSummaries().map((day) => ({ ...day, grand_total: { total_seconds: 0 } }))
-    assertWellFormed(renderDaily(zeroDays, dark), 'daily zero')
-    assertWellFormed(renderDaily([], dark), 'daily none')
+    assertWellFormed(renderDaily(zeroDays, dark, totals), 'daily zero')
+    assertWellFormed(renderDaily([], dark, totals), 'daily none')
   })
 
   it('treats missing AI fields as no AI activity', () => {
     const { ai_additions, human_additions, ai_sessions, ai_prompt_events_total, ai_model_breakdown, ...stats } = demoStats({ categories: [] })
     void [ai_additions, human_additions, ai_sessions, ai_prompt_events_total, ai_model_breakdown]
-    const svg = ai.render({ ...demoInput(), stats: stats as Stats }, dark, options)
+    const svg = ai.prepare({ ...demoInput(), stats: stats as Stats }, options).render(dark)
     assertWellFormed(svg, 'ai')
     assert.match(svg, /NO AI-ASSISTED CODING/)
   })
 
   it('shows the estimated cost only when enabled', () => {
-    assert.doesNotMatch(ai.render(demoInput(), dark, options), /EST\. COST/)
-    const shown = ai.render(demoInput(), dark, { ...options, showAiCost: true })
+    assert.doesNotMatch(ai.prepare(demoInput(), options).render(dark), /EST\. COST/)
+    const shown = ai.prepare(demoInput(), { ...options, showAiCost: true }).render(dark)
     assert.match(shown, /EST\. COST/)
     assert.match(shown, /\$96/)
   })
 
   it('leaves out excluded languages', () => {
-    const svg = languages.render(demoInput(), dark, { ...options, excludeLanguages: ['typescript'] })
+    const svg = languages.prepare(demoInput(), { ...options, excludeLanguages: ['typescript'] }).render(dark)
     assert.doesNotMatch(svg, />TypeScript</)
     assert.match(svg, />Go</)
   })
 
   it('highlights the best day on the daily chart', () => {
-    const svg = renderDaily(demoSummaries(), makeTheme('dark', 'signal'))
+    const svg = renderDaily(demoSummaries(), makeTheme('dark', 'signal'), totals)
     assert.match(svg, /THU 3/)
     assert.match(svg, /fill:#ff6a1a;font-weight:600">THU 3/)
   })
 
-  it('takes the daily total and average from /stats when given, to match the overview card', () => {
-    const svg = renderDaily(demoSummaries(), makeTheme('dark', 'mono'), { total: 50 * 3600, dailyAverage: 7 * 3600 })
+  it('takes the daily total and average from /stats, to match the overview card', () => {
+    const svg = renderDaily(demoSummaries(), makeTheme('dark', 'mono'), totals)
     assert.match(svg, /TOTAL <tspan[^>]*>50H</)
     assert.match(svg, /DAILY AVG <tspan[^>]*>7H</)
   })

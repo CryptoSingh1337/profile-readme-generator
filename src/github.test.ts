@@ -6,7 +6,6 @@ const now = new Date('2026-12-09T00:30:00Z')
 
 interface Repo {
   name: string
-  isPrivate: boolean
   /** Commit times, or null for a repository the token can't read. */
   commits: string[] | null
 }
@@ -34,7 +33,7 @@ function fakeGitHub(repos: Repo[]) {
                   },
                 ],
               },
-              commitContributionsByRepository: repos.map((repo) => ({ repository: { owner: { login: 'ada' }, name: repo.name, isPrivate: repo.isPrivate } })),
+              commitContributionsByRepository: repos.map((repo) => ({ repository: { owner: { login: 'ada' }, name: repo.name } })),
             },
           },
         },
@@ -68,9 +67,9 @@ const times = (count: number) => Array.from({ length: count }, (_, i) => new Dat
 describe('getGitHubActivity', () => {
   it('reads the calendar and pages through every repository in batches', async () => {
     const { fetchImpl, queries } = fakeGitHub([
-      { name: 'big', isPrivate: true, commits: times(150) },
-      { name: 'small', isPrivate: false, commits: times(3) },
-      { name: 'third', isPrivate: true, commits: times(1) },
+      { name: 'big', commits: times(150) },
+      { name: 'small', commits: times(3) },
+      { name: 'third', commits: times(1) },
     ])
     const activity = await getGitHubActivity('ada', 'token', { now, fetchImpl, batchSize: 2 })
     assert.equal(activity.commitTimes.length, 154)
@@ -78,10 +77,7 @@ describe('getGitHubActivity', () => {
       { date: '2026-12-07', count: 0, level: 0 },
       { date: '2026-12-08', count: 5, level: 4 },
     ])
-    assert.equal(activity.repositories, 3)
-    assert.equal(activity.privateRepositories, 2)
     assert.equal(activity.restricted, 4)
-    assert.equal(activity.truncated, false)
     // The user query, big + small, third + big's second page.
     assert.equal(queries.length, 3)
     assert.equal(queries[1]!.variables['author'], 'U_1')
@@ -90,7 +86,7 @@ describe('getGitHubActivity', () => {
   })
 
   it('skips commit histories when only the calendar is needed', async () => {
-    const { fetchImpl, queries } = fakeGitHub([{ name: 'big', isPrivate: true, commits: times(150) }])
+    const { fetchImpl, queries } = fakeGitHub([{ name: 'big', commits: times(150) }])
     const activity = await getGitHubActivity('ada', 'token', { now, fetchImpl, commits: false })
     assert.equal(queries.length, 1)
     assert.equal(activity.commitTimes.length, 0)
@@ -99,12 +95,11 @@ describe('getGitHubActivity', () => {
   it('leaves out repositories it cannot read, without naming them', async (t) => {
     const warn = t.mock.method(console, 'warn', () => {})
     const { fetchImpl } = fakeGitHub([
-      { name: 'secret-project', isPrivate: true, commits: null },
-      { name: 'small', isPrivate: false, commits: times(3) },
+      { name: 'secret-project', commits: null },
+      { name: 'small', commits: times(3) },
     ])
     const activity = await getGitHubActivity('ada', 'token', { now, fetchImpl })
     assert.equal(activity.commitTimes.length, 3)
-    assert.equal(activity.repositories, 1)
     const message = String(warn.mock.calls[0]?.arguments[0])
     assert.match(message, /Could not read the commits of 1 repository \(NOT_FOUND\)/)
     assert.doesNotMatch(message, /secret-project/)
@@ -112,11 +107,10 @@ describe('getGitHubActivity', () => {
 
   it('stops at the query limit and says so', async (t) => {
     const warn = t.mock.method(console, 'warn', () => {})
-    const { fetchImpl, queries } = fakeGitHub([{ name: 'huge', isPrivate: false, commits: times(450) }])
+    const { fetchImpl, queries } = fakeGitHub([{ name: 'huge', commits: times(450) }])
     const activity = await getGitHubActivity('ada', 'token', { now, fetchImpl, maxQueries: 3 })
     assert.equal(queries.length, 3)
     assert.equal(activity.commitTimes.length, 200)
-    assert.equal(activity.truncated, true)
     assert.match(String(warn.mock.calls[0]?.arguments[0]), /Stopped reading commits after 3 GitHub queries/)
   })
 

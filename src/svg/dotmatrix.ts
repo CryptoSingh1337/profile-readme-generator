@@ -80,16 +80,13 @@ export interface DotMatrixOptions {
   y: number
   /** Distance between dot centers. */
   pitch: number
-  color: string
-  /** The color under the text, for the reveal. */
-  background: string
   delay?: number
 }
 
-/** Text drawn as lit dots over a grid of dim ones, revealed column by column. */
+/** Text drawn as lit dots in the accent over a grid of dim ones, revealed column by column. */
 export function dotMatrixText(
   theme: Theme,
-  { id, text, x, y, pitch, color, background, delay = 0 }: DotMatrixOptions,
+  { id, text, x, y, pitch, delay = 0 }: DotMatrixOptions,
 ): { width: number; height: number; svg: string } {
   const columns = textColumns(text)
   const width = columns.length * pitch
@@ -102,7 +99,7 @@ export function dotMatrixText(
       ),
     )
     .join('')
-  const svg = `${ghostPattern(id, theme, x, y, pitch, radius)}<rect x="${n(x)}" y="${n(y)}" width="${n(width)}" height="${n(height)}" fill="url(#${id})"/><g fill="${color}">${lit}</g>${revealX({ x, y, width, height, steps: columns.length, duration: columns.length * 32, delay, fill: background })}`
+  const svg = `${ghostPattern(id, theme, x, y, pitch, radius)}<rect x="${n(x)}" y="${n(y)}" width="${n(width)}" height="${n(height)}" fill="url(#${id})"/><g fill="${theme.accent}">${lit}</g>${revealX({ x, y, width, height, steps: columns.length, duration: columns.length * 32, delay, fill: theme.background })}`
   return { width, height, svg }
 }
 

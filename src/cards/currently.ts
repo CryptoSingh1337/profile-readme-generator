@@ -1,4 +1,4 @@
-import { cardFrame, delayStyle, escapeXml, fitText, FULL_WIDTH, measureText, PAD, type TextStyle } from '../svg/primitives.ts'
+import { cardFrame, delayStyle, escapeXml, fitText, FULL_WIDTH, LABEL_TEXT, measureText, PAD, type TextStyle } from '../svg/primitives.ts'
 import type { Theme } from '../svg/theme.ts'
 
 const ITEMS_X = 176
@@ -28,8 +28,13 @@ function packItems(theme: Theme, items: string[]): string[][] {
   return lines
 }
 
+type Groups = { label: string; items: string[] }[]
+
+/** "Learning: Rust, Go. Building: …": the card in a sentence, for its description and alt text. */
+export const describeCurrently = (groups: Groups): string => groups.map(({ label, items }) => `${label}: ${items.join(', ')}`).join('. ')
+
 /** Ruled rows: what you're working on, learning, and so on. */
-export function renderCurrently(groups: { label: string; items: string[] }[], theme: Theme): string {
+export function renderCurrently(groups: Groups, theme: Theme): string {
   let y = FIRST_Y
   let body = ''
   groups.forEach(({ label, items }, index) => {
@@ -41,7 +46,7 @@ export function renderCurrently(groups: { label: string; items: string[] }[], th
           `<text x="${ITEMS_X}" y="${y + 0.5 + lineIndex * LINE}" class="bio">${line.map(escapeXml).join(`<tspan style="fill:${theme.accent}">${SEPARATOR}</tspan>`)}</text>`,
       )
       .join('')
-    body += `\n  <g class="fade"${delayStyle(100 + index * 90)}><text x="${PAD}" y="${y}" class="lbl">${escapeXml(fitText(theme, label.toUpperCase(), ITEMS_X - PAD - 12, { size: 10.5, mono: true, letterSpacing: 0.1 }))}</text>${text}</g>`
+    body += `\n  <g class="fade"${delayStyle(100 + index * 90)}><text x="${PAD}" y="${y}" class="lbl">${escapeXml(fitText(theme, label.toUpperCase(), ITEMS_X - PAD - 12, LABEL_TEXT))}</text>${text}</g>`
     y += ROW + (lines.length - 1) * LINE
   })
 
@@ -53,7 +58,7 @@ export function renderCurrently(groups: { label: string; items: string[] }[], th
     height,
     title: 'Currently',
     badge: 'now',
-    description: groups.map(({ label, items }) => `${label}: ${items.join(', ')}`).join('. '),
+    description: describeCurrently(groups),
     body,
   })
 }

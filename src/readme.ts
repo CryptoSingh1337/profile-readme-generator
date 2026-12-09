@@ -1,19 +1,18 @@
 import { ai } from './cards/ai.ts'
-import { commitCardHeight, renderCommitClock, renderCommitDays } from './cards/commits.ts'
+import { prepareCommitCard } from './cards/commits.ts'
 import { renderContributions } from './cards/contributions.ts'
-import { renderCurrently } from './cards/currently.ts'
+import { describeCurrently, renderCurrently } from './cards/currently.ts'
 import { renderDaily } from './cards/daily.ts'
 import { editors } from './cards/editors.ts'
-import { renderIntro } from './cards/intro.ts'
+import { introGreeting, renderIntro } from './cards/intro.ts'
 import { languages, prepareLanguages } from './cards/languages.ts'
 import { LINK_HEIGHT, renderLink } from './cards/link.ts'
 import { overview } from './cards/overview.ts'
 import { PROJECT_HEIGHT, renderProject } from './cards/project.ts'
 import { renderStack } from './cards/stack.ts'
 import { renderTerminal, type TokenValues } from './cards/terminal.ts'
-import { topShares, type CardInput, type HalfCard } from './cards/types.ts'
+import { topShares, type CardInput, type GitHubInput, type HalfCard, type PreparedCard } from './cards/types.ts'
 import { formatDuration, formatHours, formatLongDate, formatMonthYear } from './format.ts'
-import type { GitHubInput } from './generate.ts'
 import { expandLayout, type Profile } from './profile.ts'
 import { escapeXml } from './svg/primitives.ts'
 import { makeTheme, THEME_NAMES, type Theme, type ThemeName } from './svg/theme.ts'
@@ -49,12 +48,10 @@ export type Block =
   | { kind: 'footer'; html: string }
 
 /** A half-width card waiting to be paired with the next one. */
-interface HalfSpec {
+interface HalfSpec extends PreparedCard {
   name: string
   alt: string
   href?: string
-  naturalHeight: number
-  render(theme: Theme, height: number): string
 }
 
 const WAKA_HALF_CARDS: Record<'overview' | 'ai' | 'languages' | 'editors', { card: HalfCard; alt: string }> = {
@@ -64,11 +61,11 @@ const WAKA_HALF_CARDS: Record<'overview' | 'ai' | 'languages' | 'editors', { car
   editors: { card: editors, alt: 'Editors and operating systems used in the last 7 days' },
 }
 
+/** Sections drawn as half cards, two to a row. Anything else ends the row being filled. */
+const HALF_SECTIONS: ReadonlySet<string> = new Set([...Object.keys(WAKA_HALF_CARDS), 'commit-clock', 'commit-days'])
+
 /** Escapes text for a double-quoted HTML attribute. Apostrophes stay readable. */
 const attr = (text: string): string => text.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
-
-const bothThemes = (profile: Profile, render: (theme: Theme) => string): Record<ThemeName, string> =>
-  Object.fromEntries(THEME_NAMES.map((name) => [name, render(makeTheme(name, profile.accent, profile.font))])) as Record<ThemeName, string>
 
 /** Values for the terminal's `{token}` placeholders. */
 export function tokenValues(waka: CardInput, profile: Profile): TokenValues {
@@ -90,6 +87,10 @@ export function buildBlocks(context: RenderContext): { blocks: Block[]; warnings
   const warnings: string[] = []
   let pending: HalfSpec[] = []
 
+  const themes = THEME_NAMES.map((name) => [name, makeTheme(name, profile.accent, profile.font)] as const)
+  const bothThemes = (render: (theme: Theme) => string): Record<ThemeName, string> =>
+    Object.fromEntries(themes.map(([name, theme]) => [name, render(theme)])) as Record<ThemeName, string>
+
   const skip = (section: string, reason: string) => {
     if (!profile.layoutIsDefault) warnings.push(`Skipped "${section}" in layout: ${reason}.`)
   }
@@ -101,6 +102,8 @@ export function buildBlocks(context: RenderContext): { blocks: Block[]; warnings
     if (!github) throw new Error(`The ${section} card needs GitHub data, but none was loaded.`)
     return github
   }
+  const full = (name: string, alt: string, render: (theme: Theme) => string, href?: string) =>
+    blocks.push({ kind: 'full', image: { name, alt, size: 'width="100%"', ...(href ? { href } : {}), svg: bothThemes(render) } })
 
   // Pairs up half cards; both cards in a pair get the taller one's natural height.
   const flush = () => {
@@ -114,7 +117,7 @@ export function buildBlocks(context: RenderContext): { blocks: Block[]; warnings
           alt: spec.alt,
           size: 'width="49%"',
           ...(spec.href ? { href: spec.href } : {}),
-          svg: bothThemes(profile, (theme) => spec.render(theme, height)),
+          svg: bothThemes((theme) => spec.render(theme, height)),
         })),
       })
     }
@@ -122,8 +125,8 @@ export function buildBlocks(context: RenderContext): { blocks: Block[]; warnings
   }
 
   for (const item of expandLayout(profile)) {
+    if (typeof item === 'object' || !HALF_SECTIONS.has(item)) flush()
     if (typeof item === 'object') {
-      flush()
       blocks.push({ kind: 'markdown', text: item.markdown })
       continue
     }
@@ -133,66 +136,34 @@ export function buildBlocks(context: RenderContext): { blocks: Block[]; warnings
       case 'ai':
       case 'languages':
       case 'editors': {
-        const input = needWaka(item)
         const { card, alt } = WAKA_HALF_CARDS[item]
-        pending.push({
-          name: item,
-          alt,
-          naturalHeight: card.naturalHeight(input, profile.wakatime),
-          render: (theme, height) => card.render(input, theme, profile.wakatime, height),
-        })
+        pending.push({ name: item, alt, ...card.prepare(needWaka(item), profile.wakatime) })
         break
       }
 
       case 'commit-clock':
       case 'commit-days': {
         const { commits, timeZone } = needGitHub(item)
-        const clock = item === 'commit-clock'
-        pending.push({
-          name: item,
-          alt: clock
+        const alt =
+          item === 'commit-clock'
             ? `Commit clock: when in the day I commit, over the last 12 months (${timeZone} time)`
-            : 'Commit days: commits per weekday over the last 12 months',
-          naturalHeight: commitCardHeight(commits),
-          render: (theme, height) => (clock ? renderCommitClock(commits, theme, height) : renderCommitDays(commits, theme, height)),
-        })
+            : 'Commit days: commits per weekday over the last 12 months'
+        pending.push({ name: item, alt, ...prepareCommitCard(item, commits) })
         break
       }
 
       case 'contributions': {
-        flush()
         const { calendar } = needGitHub(item)
-        blocks.push({
-          kind: 'full',
-          image: {
-            name: 'contributions',
-            alt: 'GitHub contributions over the last 12 months',
-            size: 'width="100%"',
-            ...(profile.github ? { href: `https://github.com/${profile.github}` } : {}),
-            svg: bothThemes(profile, (theme) => renderContributions(calendar, theme)),
-          },
-        })
+        const href = profile.github ? `https://github.com/${profile.github}` : undefined
+        full('contributions', 'GitHub contributions over the last 12 months', (theme) => renderContributions(calendar, theme), href)
         break
       }
 
-      case 'intro': {
-        flush()
-        const about = [profile.role, profile.location && `in ${profile.location}`].filter(Boolean).join(' ')
-        blocks.push({
-          kind: 'full',
-          image: {
-            name: 'intro',
-            alt: `Hi, I'm ${profile.name}.${about ? ` ${about}.` : ''}`,
-            size: 'width="100%"',
-            ...(profile.url ? { href: profile.url } : {}),
-            svg: bothThemes(profile, (theme) => renderIntro(profile, theme, avatar)),
-          },
-        })
+      case 'intro':
+        full('intro', introGreeting(profile), (theme) => renderIntro(profile, theme, avatar), profile.url)
         break
-      }
 
       case 'links': {
-        flush()
         if (profile.links.length === 0) {
           skip('links', 'profile.json has no links')
           break
@@ -208,7 +179,7 @@ export function buildBlocks(context: RenderContext): { blocks: Block[]; warnings
               alt: link.sublabel ? `${link.label} ${link.sublabel}` : link.label,
               size: `height="${LINK_HEIGHT}"`,
               href: link.url,
-              svg: bothThemes(profile, (theme) => renderLink(link, theme, index * 80)),
+              svg: bothThemes((theme) => renderLink(link, theme, index * 80)),
             }
           }),
         })
@@ -216,78 +187,41 @@ export function buildBlocks(context: RenderContext): { blocks: Block[]; warnings
       }
 
       case 'daily': {
-        flush()
-        const input = needWaka('daily')
-        blocks.push({
-          kind: 'full',
-          image: {
-            name: 'daily',
-            alt: 'Coding time per day over the last 7 days',
-            size: 'width="100%"',
-            svg: bothThemes(profile, (theme) => renderDaily(input.summaries ?? [], theme, { total: input.stats.total_seconds, dailyAverage: input.stats.daily_average })),
-          },
-        })
+        const { summaries = [], stats } = needWaka(item)
+        const totals = { total: stats.total_seconds, dailyAverage: stats.daily_average }
+        full('daily', 'Coding time per day over the last 7 days', (theme) => renderDaily(summaries, theme, totals))
         break
       }
 
       case 'terminal': {
-        flush()
         const terminal = profile.terminal
         if (!terminal) {
           skip('terminal', 'profile.json has no terminal')
           break
         }
         const tokens = waka ? tokenValues(waka, profile) : {}
-        blocks.push({
-          kind: 'full',
-          image: {
-            name: 'terminal',
-            alt: `Terminal: ${terminal.commands.map((command) => `$ ${command.command}`).join(', ')}`,
-            size: 'width="100%"',
-            svg: bothThemes(profile, (theme) => renderTerminal(terminal, theme, tokens)),
-          },
-        })
+        const alt = `Terminal: ${terminal.commands.map((command) => `$ ${command.command}`).join(', ')}`
+        full('terminal', alt, (theme) => renderTerminal(terminal, theme, tokens))
         break
       }
 
-      case 'currently': {
-        flush()
+      case 'currently':
         if (profile.currently.length === 0) {
           skip('currently', 'profile.json has no currently entries')
           break
         }
-        blocks.push({
-          kind: 'full',
-          image: {
-            name: 'currently',
-            alt: profile.currently.map(({ label, items }) => `${label}: ${items.join(', ')}`).join('. '),
-            size: 'width="100%"',
-            svg: bothThemes(profile, (theme) => renderCurrently(profile.currently, theme)),
-          },
-        })
+        full('currently', describeCurrently(profile.currently), (theme) => renderCurrently(profile.currently, theme))
         break
-      }
 
-      case 'stack': {
-        flush()
+      case 'stack':
         if (profile.stack.length === 0) {
           skip('stack', 'profile.json has no stack')
           break
         }
-        blocks.push({
-          kind: 'full',
-          image: {
-            name: 'stack',
-            alt: `Tech stack: ${profile.stack.flatMap(({ items }) => items).join(', ')}`,
-            size: 'width="100%"',
-            svg: bothThemes(profile, (theme) => renderStack(profile.stack, theme)),
-          },
-        })
+        full('stack', `Tech stack: ${profile.stack.flatMap(({ items }) => items).join(', ')}`, (theme) => renderStack(profile.stack, theme))
         break
-      }
 
-      case 'projects': {
-        flush()
+      case 'projects':
         if (profile.projects.length === 0) {
           skip('projects', 'profile.json has no projects')
           break
@@ -301,12 +235,11 @@ export function buildBlocks(context: RenderContext): { blocks: Block[]; warnings
             render: (theme) => renderProject(project, theme),
           }),
         )
+        // Projects pair up among themselves.
         flush()
         break
-      }
 
       case 'footer': {
-        flush()
         const sources = [waka && '<a href="https://wakatime.com">WakaTime</a>', github && '<a href="https://github.com">GitHub</a>'].filter(Boolean)
         const stats = sources.length > 0 ? ` · stats from ${sources.join(' and ')}, updated ${formatLongDate(now)}` : ''
         blocks.push({

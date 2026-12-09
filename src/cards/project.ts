@@ -1,6 +1,6 @@
 import type { Project } from '../profile.ts'
 import { colorFor } from '../svg/colors.ts'
-import { cardFrame, delayStyle, escapeXml, fitText, HALF_WIDTH, PAD, tag, tagWidth, wrapText } from '../svg/primitives.ts'
+import { cardFrame, delayStyle, escapeXml, fitText, HALF_WIDTH, PAD, tagFlow, wrapText } from '../svg/primitives.ts'
 import type { Theme } from '../svg/theme.ts'
 
 export const PROJECT_HEIGHT = 200
@@ -15,19 +15,16 @@ export function renderProject(project: Project, theme: Theme): string {
     : ''
 
   // Only the tags that fit on one line.
-  let x = PAD
-  let tags = ''
-  for (const [index, label] of project.tags.entries()) {
-    const width = tagWidth(theme, label)
-    if (x + width > HALF_WIDTH - PAD) break
-    tags += `<g class="fade"${delayStyle(240 + index * 70)}>${tag(theme, x, PROJECT_HEIGHT - 50, label, colorFor('tech', label, theme))}</g>`
-    x += width + 8
-  }
+  const tags = tagFlow(
+    theme,
+    project.tags.map((label) => ({ label, color: colorFor('tech', label, theme) })),
+    { x: PAD, y: PROJECT_HEIGHT - 50, maxX: HALF_WIDTH - PAD, delay: 240, step: 70, maxRows: 1 },
+  )
 
   const body = `
-  <g class="fade" style="animation-delay:80ms"><text x="${PAD}" y="88" style="font-size:20px;font-weight:700;letter-spacing:-0.01em;fill:${theme.text}">${escapeXml(name)}</text>${arrow}</g>
-  <g class="fade" style="animation-delay:160ms">${description.map((line, index) => `<text x="${PAD}" y="${116 + index * 20}" class="bio">${escapeXml(line)}</text>`).join('')}</g>
-  ${tags}`
+  <g class="fade"${delayStyle(80)}><text x="${PAD}" y="88" class="val">${escapeXml(name)}</text>${arrow}</g>
+  <g class="fade"${delayStyle(160)}>${description.map((line, index) => `<text x="${PAD}" y="${116 + index * 20}" class="bio">${escapeXml(line)}</text>`).join('')}</g>
+  ${tags.svg}`
 
   return cardFrame({
     theme,

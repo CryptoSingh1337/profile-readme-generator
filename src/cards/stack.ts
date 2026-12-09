@@ -1,5 +1,5 @@
 import { colorFor } from '../svg/colors.ts'
-import { cardFrame, delayStyle, escapeXml, fitText, FULL_WIDTH, PAD, TAG_HEIGHT, tagFlow } from '../svg/primitives.ts'
+import { cardFrame, delayStyle, escapeXml, fitText, FULL_WIDTH, LABEL_TEXT, PAD, TAG_HEIGHT, tagFlow } from '../svg/primitives.ts'
 import type { Theme } from '../svg/theme.ts'
 
 const TAGS_X = 150
@@ -12,7 +12,7 @@ export function renderStack(groups: { group: string; items: string[] }[], theme:
   let count = 0
   groups.forEach(({ group, items }, index) => {
     if (index > 0) body += `\n  <line x1="${PAD}" y1="${y - 8.5}" x2="${FULL_WIDTH - PAD}" y2="${y - 8.5}" stroke="${theme.line}"/>`
-    body += `\n  <g class="fade"${delayStyle(80 + index * 90)}><text x="${PAD}" y="${y + 18}" class="lbl">${escapeXml(fitText(theme, group.toUpperCase(), TAGS_X - PAD - 12, { size: 10.5, mono: true, letterSpacing: 0.1 }))}</text></g>`
+    body += `\n  <g class="fade"${delayStyle(80 + index * 90)}><text x="${PAD}" y="${y + 18}" class="lbl">${escapeXml(fitText(theme, group.toUpperCase(), TAGS_X - PAD - 12, LABEL_TEXT))}</text></g>`
     const flow = tagFlow(
       theme,
       items.map((item) => ({ label: item, color: colorFor('tech', item, theme) })),

@@ -1,5 +1,5 @@
-import type { TerminalCommand, TerminalToken } from '../profile.ts'
-import { cardFrame, delayStyle, escapeXml, fitText, FULL_WIDTH, n, revealX } from '../svg/primitives.ts'
+import { TOKEN_PATTERN, type TerminalCommand, type TerminalToken } from '../profile.ts'
+import { cardFrame, delayStyle, escapeXml, fitText, FULL_WIDTH, META_TEXT, n, revealX } from '../svg/primitives.ts'
 import type { Theme } from '../svg/theme.ts'
 
 const TEXT_X = 48
@@ -13,7 +13,7 @@ export type TokenValues = Partial<Record<TerminalToken, string>>
 
 /** Replaces `{token}` placeholders; unknown or missing ones are left as written. */
 export function fillTokens(text: string, values: TokenValues): string {
-  return text.replace(/\{([^{}\s]+)\}/g, (match, token: string) => values[token as TerminalToken] ?? match)
+  return text.replace(TOKEN_PATTERN, (match, token: string) => values[token as TerminalToken] ?? match)
 }
 
 /** A terminal window where each command types in and its output fades in after it. */
@@ -54,7 +54,7 @@ export function renderTerminal(terminal: { title: string; commands: TerminalComm
   <g class="fade">
     <rect x="24.5" y="24.5" width="${FULL_WIDTH - 49}" height="${height - 49}" rx="10" fill="${theme.window}" stroke="${theme.line}"/>
     ${[46, 62, 78].map((x) => `<circle cx="${x}" cy="45" r="4.5" stroke="${theme.muted}" stroke-opacity="0.7"/>`).join('')}
-    <text x="${FULL_WIDTH / 2}" y="49" text-anchor="middle" class="mt">${escapeXml(fitText(theme, terminal.title, 600, { size: 11.5, mono: true }))}</text>
+    <text x="${FULL_WIDTH / 2}" y="49" text-anchor="middle" class="mt">${escapeXml(fitText(theme, terminal.title, 600, META_TEXT))}</text>
     <line x1="25" y1="66.5" x2="${FULL_WIDTH - 25}" y2="66.5" stroke="${theme.line}"/>
   </g>`
 

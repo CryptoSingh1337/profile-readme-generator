@@ -38,7 +38,7 @@
     <line x1="24" y1="50.5" x2="456" y2="50.5" stroke="#dadad3"/>
   </g>
 
-  <g class="fade" style="animation-delay:80ms"><text x="24" y="88" style="font-size:20px;font-weight:700;letter-spacing:-0.01em;fill:#161616">tinytrace</text><path d="M444 86l10-10m-7 0h7v7" stroke="#161616" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></g>
+  <g class="fade" style="animation-delay:80ms"><text x="24" y="88" class="val">tinytrace</text><path d="M444 86l10-10m-7 0h7v7" stroke="#161616" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></g>
   <g class="fade" style="animation-delay:160ms"><text x="24" y="116" class="bio">Drop-in OpenTelemetry tracing for small Node.js services. One</text><text x="24" y="136" class="bio">import, sensible defaults, no collector to run.</text></g>
   <g class="fade" style="animation-delay:240ms"><rect x="24.5" y="150.5" width="97" height="27" rx="6" fill="#efefea" stroke="#dadad3"/><rect x="35" y="161" width="6" height="6" rx="1.5" fill="#3178c6"/><text x="47" y="168.3" class="nm" style="font-size:12.5px">TypeScript</text></g><g class="fade" style="animation-delay:310ms"><rect x="130.5" y="150.5" width="77" height="27" rx="6" fill="#efefea" stroke="#dadad3"/><rect x="141" y="161" width="6" height="6" rx="1.5" fill="#5fa04e"/><text x="153" y="168.3" class="nm" style="font-size:12.5px">Node.js</text></g><g class="fade" style="animation-delay:380ms"><rect x="216.5" y="150.5" width="124" height="27" rx="6" fill="#efefea" stroke="#dadad3"/><rect x="227" y="161" width="6" height="6" rx="1.5" fill="#f5a800"/><text x="239" y="168.3" class="nm" style="font-size:12.5px">OpenTelemetry</text></g>
 </svg>
