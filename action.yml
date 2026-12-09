@@ -1,33 +1,42 @@
-name: WakaTime SVG Cards
-description: Turn your WakaTime stats into animated light and dark SVG cards for your GitHub profile README.
+name: Profile README Generator
+description: Write your whole GitHub profile README from a profile.json, with live WakaTime and GitHub activity as animated light and dark SVG cards.
 branding:
-  icon: clock
-  color: purple
+  icon: user
+  color: gray-dark
 
 inputs:
+  github-token:
+    description: >-
+      Token for the GitHub cards (contributions, commit clock, commit days). The default workflow token only sees public
+      repositories; for private commits pass a classic personal access token with the repo scope from a secret.
+    required: false
+    default: ${{ github.token }}
   wakatime-api-key:
-    description: Your WakaTime secret API key (waka_…) or an OAuth access token (waka_tok_…) with the read_stats scope. Pass it from a repository secret.
-    required: true
-  output-dir:
-    description: Folder, relative to the repository root, that the SVG files are written to.
-    required: false
-    default: wakatime
-  cards:
-    description: Comma-separated list of cards to generate. Available cards are overview, languages, editors and ai.
-    required: false
-    default: overview,languages,editors,ai
-  languages-count:
-    description: How many languages the languages card lists before grouping the rest as "Other languages" (1–12).
-    required: false
-    default: '6'
-  exclude-languages:
-    description: Comma-separated languages to leave out of the languages card, matched case-insensitively. For example "Markdown, JSON, YAML".
+    description: >-
+      A WakaTime OAuth token (waka_tok_…) with the read_stats and read_summaries scopes, or your secret API key (waka_…).
+      Only needed when the layout has WakaTime cards or the terminal uses WakaTime tokens. Pass it from a repository secret.
     required: false
     default: ''
-  show-ai-cost:
-    description: Show WakaTime's estimated AI cost on the ai card.
+  config:
+    description: Path of your profile.json, relative to the repository root.
     required: false
-    default: 'false'
+    default: profile.json
+  readme:
+    description: README file to write, relative to the repository root. The action overwrites it on every run.
+    required: false
+    default: README.md
+  cards-dir:
+    description: Folder for the SVG cards, relative to the repository root. Card files the action no longer uses are deleted; other files are left alone.
+    required: false
+    default: profile-cards
+  commit:
+    description: "Commit and push the README and cards when they changed. The workflow needs `permissions: contents: write`."
+    required: false
+    default: 'true'
+  commit-message:
+    description: Message for that commit.
+    required: false
+    default: 'chore: update profile README'
 
 runs:
   using: composite
@@ -38,13 +47,29 @@ runs:
       with:
         node-version: 24
 
-    - name: Generate WakaTime cards
+    - name: Generate profile README
       shell: bash
       run: node "$GITHUB_ACTION_PATH/src/main.ts"
       env:
         WAKATIME_API_KEY: ${{ inputs.wakatime-api-key }}
-        OUTPUT_DIR: ${{ inputs.output-dir }}
-        CARDS: ${{ inputs.cards }}
-        LANGUAGES_COUNT: ${{ inputs.languages-count }}
-        EXCLUDE_LANGUAGES: ${{ inputs.exclude-languages }}
-        SHOW_AI_COST: ${{ inputs.show-ai-cost }}
+        GITHUB_TOKEN: ${{ inputs.github-token }}
+        PROFILE_CONFIG: ${{ inputs.config }}
+        README_PATH: ${{ inputs.readme }}
+        CARDS_DIR: ${{ inputs.cards-dir }}
+
+    - name: Commit and push
+      if: inputs.commit == 'true'
+      shell: bash
+      env:
+        README_PATH: ${{ inputs.readme }}
+        CARDS_DIR: ${{ inputs.cards-dir }}
+        COMMIT_MESSAGE: ${{ inputs.commit-message }}
+      run: |
+        set -euo pipefail
+        git add -A -- "$README_PATH" "$CARDS_DIR"
+        if git diff --cached --quiet; then
+          echo "The README and cards are unchanged; nothing to commit."
+          exit 0
+        fi
+        git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit --quiet -m "$COMMIT_MESSAGE"
+        git push

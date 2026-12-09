@@ -3,6 +3,8 @@ const compactFormat = new Intl.NumberFormat('en-US', { notation: 'compact', maxi
 const usdFormat = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 })
 const shortDateFormat = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })
 const monthYearFormat = new Intl.DateTimeFormat('en-US', { month: 'short', year: 'numeric', timeZone: 'UTC' })
+const longDateFormat = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' })
+const weekdayFormat = new Intl.DateTimeFormat('en-US', { weekday: 'short', timeZone: 'UTC' })
 
 /** 1234.6 → "1,235" */
 export const formatInteger = (value: number): string => integerFormat.format(Math.round(value))
@@ -53,4 +55,16 @@ export function formatShortDate(value: string | Date): string {
 export function formatMonthYear(value: string): string {
   const date = parseDate(value)
   return date ? monthYearFormat.format(date) : ''
+}
+
+/** "2026-12-09" → "Dec 9, 2026" */
+export function formatLongDate(value: string | Date): string {
+  const date = typeof value === 'string' ? parseDate(value) : value
+  return date ? longDateFormat.format(date) : ''
+}
+
+/** "2026-12-09" → "Wed 9" */
+export function formatWeekdayDay(value: string): string {
+  const date = parseDate(value)
+  return date ? `${weekdayFormat.format(date)} ${date.getUTCDate()}` : value
 }

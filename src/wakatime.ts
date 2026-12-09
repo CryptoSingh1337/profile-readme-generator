@@ -1,4 +1,5 @@
 import { setTimeout as sleep } from 'node:timers/promises'
+import { fetchWithRetry } from './http.ts'
 
 const BASE_URL = 'https://wakatime.com/api/v1/users/current'
 
@@ -148,14 +149,18 @@ export function authHeader(apiKey: string): string {
   return apiKey.startsWith('waka_tok_') ? `Bearer ${apiKey}` : `Basic ${btoa(apiKey)}`
 }
 
-async function wakaFetch<T>(path: string, apiKey: string): Promise<{ status: number; data: T | undefined }> {
-  const response = await fetch(`${BASE_URL}${path}`, {
+async function wakaFetch<T>(
+  path: string,
+  apiKey: string,
+  scope = 'read_stats',
+): Promise<{ status: number; data: T | undefined }> {
+  const response = await fetchWithRetry(`${BASE_URL}${path}`, {
     headers: { Authorization: authHeader(apiKey) },
   })
 
   if (response.status === 401 || response.status === 403) {
     throw new WakaTimeError(
-      `WakaTime rejected the API key (${response.status}) for ${path}. Check that the key is current and, for OAuth tokens, that it has the read_stats scope.`,
+      `WakaTime rejected the API key (${response.status}) for ${path}. Check that the key is current and, for OAuth tokens, that it has the ${scope} scope.`,
     )
   }
   if (!response.ok) {
@@ -208,6 +213,32 @@ export async function getLast7DaysStats(
     console.log(
       `last_7_days stats are still being calculated (${data?.percent_calculated ?? 0}%), retrying in ${retryDelayMs / 1000}s…`,
     )
+    await sleep(retryDelayMs)
+  }
+}
+
+/** One day of `/summaries`. Only the fields the cards use are typed. */
+export interface DaySummary {
+  grand_total: { total_seconds: number; text?: string }
+  range: { date: string; start?: string; end?: string; text?: string; timezone?: string }
+}
+
+/**
+ * Coding time per day, oldest first, for the same 7 days as `/stats/last_7_days`: the week up to yesterday.
+ * Needs the read_summaries scope.
+ */
+export async function getLast7DaysSummaries(
+  apiKey: string,
+  { retries = 5, retryDelayMs = 10_000 }: RetryOptions = {},
+): Promise<DaySummary[]> {
+  const path = `/summaries?range=${encodeURIComponent('Last 7 Days from Yesterday')}`
+  for (let attempt = 0; ; attempt++) {
+    const { status, data } = await wakaFetch<DaySummary[]>(path, apiKey, 'read_summaries')
+    if (status !== 202 && Array.isArray(data)) {
+      return [...data].sort((a, b) => a.range.date.localeCompare(b.range.date))
+    }
+    if (attempt >= retries) throw new WakaTimeError('WakaTime is still calculating summaries and returned no data yet')
+    console.log(`Summaries are still being calculated, retrying in ${retryDelayMs / 1000}s…`)
     await sleep(retryDelayMs)
   }
 }

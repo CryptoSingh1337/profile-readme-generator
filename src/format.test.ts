@@ -4,10 +4,12 @@ import {
   formatCompact,
   formatDuration,
   formatHours,
+  formatLongDate,
   formatMonthYear,
   formatPercent,
   formatShortDate,
   formatUsd,
+  formatWeekdayDay,
 } from './format.ts'
 
 describe('formatDuration', () => {
@@ -43,4 +45,6 @@ describe('dates', () => {
   it('formats short dates without a timezone shift', () => assert.equal(formatShortDate('2026-12-08'), 'Dec 8'))
   it('formats month and year', () => assert.equal(formatMonthYear('2021-03-24'), 'Mar 2021'))
   it('returns an empty string for unparseable input', () => assert.equal(formatMonthYear('soon'), ''))
+  it('formats long dates', () => assert.equal(formatLongDate('2026-12-09'), 'Dec 9, 2026'))
+  it('formats a weekday and day of the month', () => assert.equal(formatWeekdayDay('2026-12-09'), 'Wed 9'))
 })

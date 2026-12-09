@@ -26,8 +26,12 @@ jobs:
 
       - run: pnpm test
 
-      # Fails if the example cards in the README are out of date with the design.
-      - name: Check example cards are up to date
+      # Fails if the example README and cards are out of date with the design.
+      - name: Check examples are up to date
         run: |
           pnpm demo
-          git diff --exit-code -- examples || (echo "::error::examples/ is out of date. Run 'pnpm demo' and commit the result." && exit 1)
+          if [ -n "$(git status --porcelain -- examples)" ]; then
+            git status --short -- examples
+            echo "::error::examples/ is out of date. Run 'pnpm demo' and commit the result."
+            exit 1
+          fi

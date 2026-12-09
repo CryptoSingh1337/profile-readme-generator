@@ -1,91 +1,104 @@
 import { formatPercent } from '../format.ts'
 import { colorFor, type ColorKind } from '../svg/colors.ts'
-import { cardFrame, donut, dot, emptyMessage, escapeXml, PAD, truncate, WIDTH } from '../svg/primitives.ts'
+import { cardFrame, emptyMessage, escapeXml, HALF_WIDTH, keySquare, n, PAD, segmentedMeter, truncate } from '../svg/primitives.ts'
 import type { Theme } from '../svg/theme.ts'
-import type { StatItem } from '../wakatime.ts'
-import { topShares, type CardRenderer } from './types.ts'
+import type { Stats, StatItem } from '../wakatime.ts'
+import { topShares, type HalfCard, type Share } from './types.ts'
 
-/** Four named items plus "Other" fit the legend. */
+/** Four named items plus "Other" per section. */
 const MAX_ITEMS = 4
-const HEIGHT = 316
-const PANEL_GAP = 16
-const PANEL_WIDTH = (WIDTH - PAD * 2 - PANEL_GAP) / 2
-const LEGEND_Y = 212
-const LEGEND_STEP = 22
+const FIRST_LABEL_Y = 76
+/** From a section label to its first row. */
+const LABEL_TO_ROW = 24
+/** From a section's last row to the next section's label. */
+const SECTION_GAP = 34
+const ROW_STEP = 24
+const BOTTOM = 24
+const EMPTY_HEIGHT = 140
 
-function panel(
-  { x, label, items, kind, delay }: { x: number; label: string; items: StatItem[]; kind: ColorKind; delay: number },
-  theme: Theme,
-): string {
-  const shares = topShares(items, MAX_ITEMS, 'Other')
-  const colors = shares.map((share) => (share.isOther ? theme.muted : colorFor(kind, share.name, theme)))
-  const cx = x + PANEL_WIDTH / 2
-  const cy = 138
-  const top = shares[0]
-
-  const legend = shares
-    .map((share, index) => {
-      const y = LEGEND_Y + index * LEGEND_STEP
-      return `
-    <g class="fade" style="animation-delay:${delay + 300 + index * 70}ms">
-      ${dot(x + 6, y - 4.5, colors[index]!, 4)}
-      <text x="${x + 18}" y="${y}" class="name">${escapeXml(truncate(share.name, 17))}</text>
-      <text x="${x + PANEL_WIDTH}" y="${y}" text-anchor="end" class="pct">${escapeXml(formatPercent(share.fraction * 100))}</text>
-    </g>`
-    })
-    .join('')
-
-  const center = top
-    ? `<text x="${cx}" y="${cy + 3}" text-anchor="middle" class="value">${Math.round(top.fraction * 100)}%</text>
-    <text x="${cx}" y="${cy + 19}" text-anchor="middle" class="meta" style="font-size:11px">${escapeXml(truncate(top.name, 11))}</text>`
-    : `<text x="${cx}" y="${cy + 4}" text-anchor="middle" class="meta">No data</text>`
-
-  return `
-  <g class="fade" style="animation-delay:${delay}ms">
-    <text x="${x}" y="76" class="label">${escapeXml(label.toUpperCase())}</text>
-  </g>
-  ${donut({
-    cx,
-    cy,
-    radius: 44,
-    strokeWidth: 11,
-    segments: shares.map((share, index) => ({ fraction: share.fraction, fill: colors[index]! })),
-    theme,
-    delay: delay + 100,
-  })}
-  <g class="fade" style="animation-delay:${delay + 250}ms">
-    ${center}
-  </g>${legend}`
+interface Section {
+  label: string
+  kind: ColorKind
+  shares: Share[]
 }
 
-/** Two donuts side by side: editors and operating systems over the last 7 days. */
-export const renderEditors: CardRenderer = ({ stats }, theme) => {
-  const frame = { theme, title: 'Editors & OS', badge: 'last 7 days' }
+function sections(stats: Stats): Section[] {
+  const all: Section[] = [
+    { label: 'Editors', kind: 'editor', shares: topShares(stats.editors, MAX_ITEMS, 'Other') },
+    { label: 'Operating systems', kind: 'os', shares: topShares(stats.operating_systems, MAX_ITEMS, 'Other') },
+  ]
+  return all.filter((section) => section.shares.length > 0)
+}
 
-  if (stats.editors.length === 0 && stats.operating_systems.length === 0) {
+/** Height with rows `step` apart. */
+function heightFor(list: Section[], step: number): number {
+  const rows = list.reduce((sum, section) => sum + section.shares.length, 0)
+  return FIRST_LABEL_Y + list.length * LABEL_TO_ROW + (list.length - 1) * SECTION_GAP + (rows - list.length) * step + BOTTOM
+}
+
+function renderSection(theme: Theme, section: Section, y: number, step: number, delay: number): string {
+  const max = section.shares[0]!.seconds
+  const rows = section.shares
+    .map((share, index) => {
+      const rowY = y + LABEL_TO_ROW + index * step
+      const rowDelay = delay + 60 + index * 60
+      const top = index === 0
+      return `
+  <g class="fade" style="animation-delay:${rowDelay}ms">
+    ${keySquare(PAD, rowY - 9, share.isOther ? theme.muted : colorFor(section.kind, share.name, theme))}
+    <text x="${PAD + 16}" y="${n(rowY)}" class="nm">${escapeXml(truncate(share.name, 18))}</text>
+    <text x="${HALF_WIDTH - PAD}" y="${n(rowY)}" text-anchor="end" class="pc">${escapeXml(formatPercent(share.fraction * 100))}</text>
+  </g>
+  ${segmentedMeter({ x: 166, y: rowY - 9, width: 242, height: 8, fraction: share.seconds / max, color: top ? theme.accent : theme.text, opacity: top ? 1 : 0.8, theme, delay: rowDelay + 80 })}`
+    })
+    .join('')
+  return `
+  <g class="fade" style="animation-delay:${delay}ms"><text x="${PAD}" y="${n(y)}" class="lbl">${escapeXml(section.label.toUpperCase())}</text></g>${rows}`
+}
+
+const describe = (items: StatItem[]) =>
+  topShares(items, MAX_ITEMS, 'Other')
+    .map((share) => `${share.name} ${formatPercent(share.fraction * 100)}`)
+    .join(', ') || 'no data'
+
+/** Editors and operating systems of the last 7 days, one row each with a segmented meter. */
+export const editors: HalfCard = {
+  naturalHeight: ({ stats }) => {
+    const list = sections(stats)
+    return list.length === 0 ? EMPTY_HEIGHT : heightFor(list, ROW_STEP)
+  },
+
+  render({ stats }, theme, _options, height) {
+    const list = sections(stats)
+    const natural = list.length === 0 ? EMPTY_HEIGHT : heightFor(list, ROW_STEP)
+    const cardHeight = height ?? natural
+    const frame = { theme, height: cardHeight, title: 'Editors & OS', badge: 'last 7 days' }
+
+    if (list.length === 0) {
+      return cardFrame({
+        ...frame,
+        description: 'No coding activity in the last 7 days.',
+        body: emptyMessage(HALF_WIDTH, (cardHeight + 52) / 2 + 4, 'No coding activity in the last 7 days'),
+      })
+    }
+
+    // A taller row spreads the rows out; with one row per section the space goes below.
+    const gaps = list.reduce((sum, section) => sum + section.shares.length - 1, 0)
+    const step = gaps > 0 ? ROW_STEP + Math.max(0, cardHeight - natural) / gaps : ROW_STEP
+
+    let y = FIRST_LABEL_Y
+    const body = list
+      .map((section, index) => {
+        const svg = renderSection(theme, section, y, step, 100 + index * 240)
+        y += LABEL_TO_ROW + (section.shares.length - 1) * step + SECTION_GAP
+        return svg
+      })
+      .join('')
+
     return cardFrame({
       ...frame,
-      height: 140,
-      description: 'No coding activity in the last 7 days.',
-      body: emptyMessage(92, 'No coding activity in the last 7 days'),
+      description: `Editors in the last 7 days: ${describe(stats.editors)}. Operating systems: ${describe(stats.operating_systems)}.`,
+      body,
     })
-  }
-
-  const describe = (items: StatItem[]) =>
-    topShares(items, MAX_ITEMS, 'Other')
-      .map((share) => `${share.name} ${formatPercent(share.fraction * 100)}`)
-      .join(', ') || 'no data'
-
-  const dividerX = PAD + PANEL_WIDTH + PANEL_GAP / 2
-  const body = `
-  <line x1="${dividerX}" y1="66" x2="${dividerX}" y2="${HEIGHT - 24}" stroke="${theme.divider}" stroke-opacity="0.6"/>
-  ${panel({ x: PAD, label: 'Editors', items: stats.editors, kind: 'editor', delay: 80 }, theme)}
-  ${panel({ x: PAD + PANEL_WIDTH + PANEL_GAP, label: 'Operating systems', items: stats.operating_systems, kind: 'os', delay: 200 }, theme)}`
-
-  return cardFrame({
-    ...frame,
-    height: HEIGHT,
-    description: `Editors in the last 7 days: ${describe(stats.editors)}. Operating systems: ${describe(stats.operating_systems)}.`,
-    body,
-  })
+  },
 }

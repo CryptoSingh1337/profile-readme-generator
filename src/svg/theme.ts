@@ -1,61 +1,71 @@
+import type { FontName } from './fonts.ts'
+
+/**
+ * The "Instrument" look: flat panels with hairline borders and one accent color.
+ * Every card is drawn twice, once per GitHub color mode, and the README picks one with <picture>.
+ */
+
 export type ThemeName = 'light' | 'dark'
 
 export const THEME_NAMES: readonly ThemeName[] = ['light', 'dark']
 
-export interface Theme {
-  name: ThemeName
-  /** Card background gradient, top-left → bottom-right. */
-  background: readonly [string, string]
-  /** Accent gradient used for titles, the border and the hero number. */
-  accent: readonly [string, string, string]
+export const ACCENT_NAMES = ['mono', 'signal', 'cobalt', 'mint'] as const
+export type AccentName = (typeof ACCENT_NAMES)[number]
+
+interface Mode {
+  /** Card background. */
+  background: string
+  /** Inset surfaces: tags, the LED panel. */
+  panel: string
+  /** The terminal window. */
+  window: string
+  /** Hairline borders and rules. */
+  line: string
   text: string
   muted: string
-  divider: string
-  track: string
-  trackOpacity: number
-  tileFill: string
-  tileFillOpacity: number
-  tileStroke: string
-  tileStrokeOpacity: number
-  borderOpacity: number
-  glowOpacity: number
-  /** Color for hand-written lines on the AI card. */
-  human: string
+  /** Opacity of unlit LED dots and empty meter segments, drawn in the text color. */
+  ghost: number
 }
 
-export const THEMES: Record<ThemeName, Theme> = {
+const MODES: Record<ThemeName, Mode> = {
   dark: {
-    name: 'dark',
-    background: ['#0d1117', '#13172b'],
-    accent: ['#c084fc', '#f472b6', '#22d3ee'],
-    text: '#e6edf3',
-    muted: '#8b949e',
-    divider: '#30363d',
-    track: '#ffffff',
-    trackOpacity: 0.08,
-    tileFill: '#ffffff',
-    tileFillOpacity: 0.035,
-    tileStroke: '#ffffff',
-    tileStrokeOpacity: 0.09,
-    borderOpacity: 0.55,
-    glowOpacity: 0.22,
-    human: '#fbbf24',
+    background: '#0b0b0c',
+    panel: '#121214',
+    window: '#0f0f11',
+    line: '#27272b',
+    text: '#ededed',
+    muted: '#8b8b91',
+    ghost: 0.075,
   },
   light: {
-    name: 'light',
-    background: ['#ffffff', '#f7f4ff'],
-    accent: ['#7c3aed', '#db2777', '#0891b2'],
-    text: '#1f2328',
-    muted: '#59636e',
-    divider: '#d1d9e0',
-    track: '#1f2328',
-    trackOpacity: 0.07,
-    tileFill: '#8b5cf6',
-    tileFillOpacity: 0.045,
-    tileStroke: '#1f2328',
-    tileStrokeOpacity: 0.08,
-    borderOpacity: 0.45,
-    glowOpacity: 0.13,
-    human: '#d97706',
+    background: '#f7f7f4',
+    panel: '#efefea',
+    window: '#fbfbf9',
+    line: '#dadad3',
+    text: '#161616',
+    muted: '#67675f',
+    ghost: 0.09,
   },
+}
+
+const ACCENTS: Record<AccentName, Record<ThemeName, string>> = {
+  mono: { dark: MODES.dark.text, light: MODES.light.text },
+  signal: { dark: '#ff6a1a', light: '#df520b' },
+  cobalt: { dark: '#5b8cff', light: '#2357e6' },
+  mint: { dark: '#3ee0a0', light: '#0b8f5a' },
+}
+
+export interface Theme extends Mode {
+  name: ThemeName
+  accent: string
+  /** Text on an accent fill, e.g. the primary link button. */
+  onAccent: string
+  /** Embedded Inter + JetBrains Mono, or the viewer's system fonts. */
+  font: FontName
+}
+
+export function makeTheme(name: ThemeName, accent: AccentName, font: FontName = 'inter'): Theme {
+  const mode = MODES[name]
+  const onAccent = accent === 'mono' ? mode.background : name === 'dark' ? '#0b0b0c' : '#ffffff'
+  return { name, ...mode, accent: ACCENTS[accent][name], onAccent, font }
 }

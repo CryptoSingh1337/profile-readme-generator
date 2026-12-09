@@ -1,6 +1,7 @@
-# Runs the action against your real WakaTime account and uploads the cards as a build artifact,
-# so you can check them before using the action in your profile repo.
-# Needs a repository secret named WAKATIME_API_KEY.
+# Runs the action end to end against your real WakaTime and GitHub accounts with examples/profile.json, without
+# committing, and uploads the README and cards as a build artifact so you can check them.
+# Needs a repository secret named WAKATIME_API_KEY. The GitHub cards use the workflow's token (public
+# repositories only) unless there is a GH_TOKEN secret: a classic personal access token with the repo scope.
 name: Test action
 
 on:
@@ -15,15 +16,18 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - name: Generate cards
+      - name: Generate profile README
         uses: ./
         with:
           wakatime-api-key: ${{ secrets.WAKATIME_API_KEY }}
-          output-dir: wakatime
-          exclude-languages: Markdown, JSON, YAML, XML, Text, Other
+          github-token: ${{ secrets.GH_TOKEN || github.token }}
+          config: examples/profile.json
+          readme: test-output/README.md
+          cards-dir: test-output/profile-cards
+          commit: 'false'
 
       - uses: actions/upload-artifact@v7
         with:
-          name: wakatime-cards
-          path: wakatime/*.svg
+          name: profile-readme
+          path: test-output/
           if-no-files-found: error

@@ -106,6 +106,51 @@ const MODEL_COLORS: Record<string, string> = {
   claude: '#d97757',
 }
 
+/** Frameworks, databases and tools for the stack and project tags. Languages fall back to LANGUAGE_COLORS. */
+const TECH_COLORS: Record<string, string> = {
+  react: '#61dafb',
+  'next.js': '#000000',
+  'node.js': '#5fa04e',
+  express: '#000000',
+  angular: '#dd0031',
+  svelte: '#ff3e00',
+  'tailwind css': '#06b6d4',
+  django: '#092e20',
+  flask: '#000000',
+  fastapi: '#009688',
+  spring: '#6db33f',
+  'spring boot': '#6db33f',
+  'spring mvc': '#6db33f',
+  hibernate: '#59666c',
+  javafx: '#e76f00',
+  grpc: '#3aa8a3',
+  postgresql: '#4169e1',
+  postgres: '#4169e1',
+  mysql: '#4479a1',
+  sqlite: '#003b57',
+  mongodb: '#47a248',
+  redis: '#ff4438',
+  kafka: '#231f20',
+  rabbitmq: '#ff6600',
+  elasticsearch: '#005571',
+  clickhouse: '#faff69',
+  docker: '#2496ed',
+  kubernetes: '#326ce5',
+  aws: '#ff9900',
+  gcp: '#4285f4',
+  'google cloud': '#4285f4',
+  azure: '#0078d4',
+  terraform: '#844fba',
+  nginx: '#009639',
+  linux: '#fcc624',
+  git: '#f05032',
+  'github actions': '#2088ff',
+  jenkins: '#d24939',
+  firebase: '#ffca28',
+  vercel: '#000000',
+  opentelemetry: '#f5a800',
+}
+
 const FALLBACK_PALETTE = [
   '#a855f7',
   '#06b6d4',
@@ -119,13 +164,14 @@ const FALLBACK_PALETTE = [
   '#eab308',
 ]
 
-export type ColorKind = 'language' | 'editor' | 'os' | 'model'
+export type ColorKind = 'language' | 'editor' | 'os' | 'model' | 'tech'
 
 const KNOWN: Record<ColorKind, Record<string, string>> = {
   language: LANGUAGE_COLORS,
   editor: EDITOR_COLORS,
   os: OS_COLORS,
   model: MODEL_COLORS,
+  tech: { ...EDITOR_COLORS, ...LANGUAGE_COLORS, ...TECH_COLORS },
 }
 
 /** Stable string hash (FNV-1a) so an unknown name always gets the same fallback color. */

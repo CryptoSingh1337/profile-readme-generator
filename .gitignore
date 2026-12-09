@@ -6,6 +6,9 @@ dist/
 *.tsbuildinfo
 output/
 
+# Your own profile.json, for local runs
+/profile.json
+
 # Environment / secrets
 .env
 .env.*

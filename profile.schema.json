@@ -1,0 +1,161 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://raw.githubusercontent.com/CryptoSingh1337/profile-readme-generator/main/profile.schema.json",
+  "title": "profile-readme-generator profile",
+  "description": "Everything profile-readme-generator puts in your GitHub profile README. Only name is required.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["name"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "name": { "type": "string", "minLength": 1, "maxLength": 40, "description": "Shown large on the intro card." },
+    "role": { "type": "string", "maxLength": 60, "description": "For example \"Backend engineer\"." },
+    "location": { "type": "string", "maxLength": 40 },
+    "tagline": { "type": "string", "maxLength": 80, "description": "A short monospace line under the role, e.g. \"@handle · on GitHub since 2019\"." },
+    "bio": { "type": "string", "maxLength": 300, "description": "Wrapped to at most 3 lines on the intro card." },
+    "highlights": { "$ref": "#/definitions/strings", "maxItems": 8, "description": "Short tags under the bio." },
+    "url": { "$ref": "#/definitions/httpUrl", "description": "Where the intro card links to." },
+    "github": { "type": "string", "pattern": "^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$", "description": "GitHub username for the photo logo and the GitHub cards. Defaults to the repository owner." },
+    "logo": {
+      "enum": ["initials", "photo", "dots"],
+      "default": "initials",
+      "description": "The panel on the intro card: LED initials, your GitHub avatar, or the avatar seen through LED dots."
+    },
+    "initials": { "type": "string", "pattern": "^[A-Za-z0-9]{1,3}$", "description": "For the initials logo. Defaults to the first letters of your name." },
+    "accent": { "enum": ["mono", "signal", "cobalt", "mint"], "default": "mono", "description": "The one accent color of every card." },
+    "font": {
+      "enum": ["inter", "system"],
+      "default": "inter",
+      "description": "inter embeds Inter and JetBrains Mono in every card (about 120 KB each), so cards look the same everywhere. system uses each viewer's own fonts and keeps cards small."
+    },
+    "timezone": {
+      "type": "string",
+      "examples": ["Europe/Berlin", "Asia/Kolkata", "America/New_York"],
+      "description": "IANA timezone for the commit clock and commit days. Defaults to your WakaTime timezone, then UTC."
+    },
+    "links": {
+      "type": "array",
+      "maxItems": 12,
+      "description": "Buttons under the intro card.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["type", "url"],
+        "properties": {
+          "type": {
+            "enum": ["github", "linkedin", "x", "mastodon", "bluesky", "email", "website", "blog", "youtube", "devto", "medium", "stackoverflow", "other"]
+          },
+          "url": { "type": "string", "description": "An https:// URL, or an email address for type email." },
+          "label": { "type": "string", "maxLength": 40, "description": "Defaults to the type's name. Required for type other." },
+          "sublabel": { "type": "string", "maxLength": 40, "description": "Smaller monospace text after the label, e.g. \"@handle\"." },
+          "primary": { "type": "boolean", "description": "Fill the button with the accent color." }
+        }
+      }
+    },
+    "terminal": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["commands"],
+      "properties": {
+        "title": { "type": "string", "maxLength": 60 },
+        "commands": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 8,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["command"],
+            "properties": {
+              "command": { "type": "string", "maxLength": 100 },
+              "output": {
+                "$ref": "#/definitions/strings",
+                "maxItems": 6,
+                "description": "Lines may use {total_hours} {since} {week_total} {daily_average} {top_language} {top_editor}, filled in from WakaTime."
+              }
+            }
+          }
+        }
+      }
+    },
+    "currently": {
+      "type": "array",
+      "maxItems": 10,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["label", "items"],
+        "properties": {
+          "label": { "type": "string", "maxLength": 24 },
+          "items": { "$ref": "#/definitions/strings", "minItems": 1, "maxItems": 20 }
+        }
+      }
+    },
+    "stack": {
+      "type": "array",
+      "maxItems": 10,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["group", "items"],
+        "properties": {
+          "group": { "type": "string", "maxLength": 24 },
+          "items": { "$ref": "#/definitions/strings", "minItems": 1, "maxItems": 20 }
+        }
+      }
+    },
+    "projects": {
+      "type": "array",
+      "maxItems": 8,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name"],
+        "properties": {
+          "name": { "type": "string", "maxLength": 40 },
+          "description": { "type": "string", "maxLength": 200 },
+          "url": { "$ref": "#/definitions/httpUrl" },
+          "badge": { "type": "string", "maxLength": 16, "description": "Short text at the top right, e.g. a version or star count." },
+          "tags": { "$ref": "#/definitions/strings", "maxItems": 6 }
+        }
+      }
+    },
+    "wakatime": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "cards": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "enum": ["overview", "ai", "languages", "editors", "daily"] },
+          "description": "The cards that \"wakatime\" in layout stands for, in order."
+        },
+        "languagesCount": { "type": "integer", "minimum": 1, "maximum": 12, "default": 6 },
+        "excludeLanguages": { "$ref": "#/definitions/strings", "description": "Matched case-insensitively, e.g. Markdown, JSON." },
+        "showAiCost": { "type": "boolean", "default": false }
+      }
+    },
+    "layout": {
+      "type": "array",
+      "minItems": 1,
+      "description": "Sections in order. Defaults to intro, links, wakatime, github, terminal, currently, stack, projects, footer. wakatime stands for the cards in wakatime.cards; github for commit-clock, commit-days and contributions.",
+      "items": {
+        "oneOf": [
+          {
+            "enum": ["intro", "links", "wakatime", "overview", "ai", "languages", "editors", "daily", "github", "commit-clock", "commit-days", "contributions", "terminal", "currently", "stack", "projects", "footer"]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["markdown"],
+            "properties": { "markdown": { "type": "string", "description": "Written into the README as is." } }
+          }
+        ]
+      }
+    }
+  },
+  "definitions": {
+    "strings": { "type": "array", "items": { "type": "string" } },
+    "httpUrl": { "type": "string", "pattern": "^https?://" }
+  }
+}

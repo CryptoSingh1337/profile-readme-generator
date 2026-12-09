@@ -1,17 +1,23 @@
-import type { Config } from '../config.ts'
+import type { WakaTimeOptions } from '../profile.ts'
 import type { Theme } from '../svg/theme.ts'
-import type { AllTimeSinceToday, Stats, StatItem } from '../wakatime.ts'
+import type { AllTimeSinceToday, DaySummary, Stats, StatItem } from '../wakatime.ts'
 
 export interface CardInput {
   allTime: AllTimeSinceToday
   stats: Stats
+  /** Coding time per day; only fetched when the daily card is used. */
+  summaries?: DaySummary[]
   /** When the cards are generated; shown as "updated …". */
   now: Date
 }
 
-export type CardOptions = Pick<Config, 'languagesCount' | 'excludeLanguages' | 'showAiCost'>
+export type CardOptions = WakaTimeOptions
 
-export type CardRenderer = (input: CardInput, theme: Theme, options: CardOptions) => string
+/** A half-width WakaTime card. Cards that share a row are drawn at the taller one's natural height. */
+export interface HalfCard {
+  naturalHeight(input: CardInput, options: CardOptions): number
+  render(input: CardInput, theme: Theme, options: CardOptions, height?: number): string
+}
 
 export interface Share {
   name: string

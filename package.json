@@ -1,15 +1,15 @@
 {
-  "name": "wakatime-svg-generator",
+  "name": "profile-readme-generator",
   "version": "1.0.0",
-  "description": "GitHub Action that turns your WakaTime stats into animated SVG cards for your profile",
+  "description": "GitHub Action that writes your whole GitHub profile README from a profile.json, with live WakaTime and GitHub stats as animated SVG cards",
   "private": true,
   "type": "module",
   "license": "MIT",
   "scripts": {
-    "dev": "node --watch src/main.ts --demo --preview",
-    "generate": "node --env-file-if-exists=.env src/main.ts",
-    "preview": "node --env-file-if-exists=.env src/main.ts --preview",
-    "demo": "node src/main.ts --demo --out examples",
+    "dev": "node --watch-path=src --watch-path=examples/profile.json src/main.ts --demo --preview --config examples/profile.json --out output",
+    "generate": "node --env-file-if-exists=.env src/main.ts --preview --out output",
+    "demo": "node src/main.ts --demo --config examples/profile.json --out examples",
+    "fonts": "node scripts/fonts.ts",
     "typecheck": "tsc",
     "test": "node --test \"src/**/*.test.ts\""
   },

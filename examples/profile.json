@@ -1,0 +1,56 @@
+{
+  "$schema": "../profile.schema.json",
+  "name": "Alex Rivera",
+  "role": "Backend engineer",
+  "location": "Lisbon, Portugal",
+  "bio": "I build boring, reliable backend systems: queues, APIs and the databases under them. Mostly Go and TypeScript, lately some Rust.",
+  "highlights": ["distributed systems", "open source", "writes about Go"],
+  "url": "https://example.com",
+  "logo": "initials",
+  "accent": "mono",
+  "links": [
+    { "type": "website", "url": "https://example.com", "label": "example.com", "primary": true },
+    { "type": "github", "url": "https://github.com/example", "sublabel": "@example" },
+    { "type": "linkedin", "url": "https://www.linkedin.com/in/example" },
+    { "type": "email", "url": "alex@example.com" }
+  ],
+  "terminal": {
+    "title": "alex@profile: ~",
+    "commands": [
+      { "command": "whoami", "output": ["alex rivera · backend engineer · lisbon"] },
+      { "command": "uptime", "output": ["coding for {total_hours} since {since} · {week_total} this week"] },
+      { "command": "cat motto.txt", "output": ["Make it work, make it right, make it fast."] }
+    ]
+  },
+  "currently": [
+    { "label": "Working on", "items": ["pgqueue, a job queue on Postgres", "a talk on idempotent APIs"] },
+    { "label": "Learning", "items": ["Rust", "Kubernetes operators", "Japanese"] },
+    { "label": "Ask me about", "items": ["Go concurrency", "API design", "Postgres indexing"] },
+    { "label": "Reading", "items": ["Designing Data-Intensive Applications"] }
+  ],
+  "stack": [
+    { "group": "Languages", "items": ["TypeScript", "Go", "Python", "Rust", "SQL"] },
+    { "group": "Frameworks", "items": ["Node.js", "React", "Next.js", "gRPC", "Spring Boot"] },
+    { "group": "Data", "items": ["PostgreSQL", "Redis", "Kafka", "ClickHouse"] },
+    { "group": "Infra", "items": ["Docker", "Kubernetes", "AWS", "Terraform", "GitHub Actions"] }
+  ],
+  "projects": [
+    {
+      "name": "pgqueue",
+      "description": "A durable job queue on top of Postgres, with retries, priorities, cron schedules and a small web dashboard.",
+      "url": "https://example.com/pgqueue",
+      "badge": "v1.4",
+      "tags": ["Go", "PostgreSQL", "Docker"]
+    },
+    {
+      "name": "tinytrace",
+      "description": "Drop-in OpenTelemetry tracing for small Node.js services. One import, sensible defaults, no collector to run.",
+      "url": "https://example.com/tinytrace",
+      "badge": "beta",
+      "tags": ["TypeScript", "Node.js", "OpenTelemetry"]
+    }
+  ],
+  "wakatime": {
+    "excludeLanguages": ["Markdown", "JSON", "YAML", "XML", "Text", "Other"]
+  }
+}

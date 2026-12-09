@@ -1,10 +1,9 @@
+import { embeddedTextWidth, fontFaces, fontStacks } from './fonts.ts'
 import type { Theme } from './theme.ts'
 
-export const WIDTH = 480
+export const HALF_WIDTH = 480
+export const FULL_WIDTH = 960
 export const PAD = 24
-export const CONTENT_WIDTH = WIDTH - PAD * 2
-
-const FONT = `-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif`
 
 export function escapeXml(text: string): string {
   return text
@@ -21,255 +20,356 @@ export function truncate(text: string, maxChars: number): string {
   return chars.length <= maxChars ? text : `${chars.slice(0, maxChars - 1).join('').trimEnd()}…`
 }
 
-/** Rough width of a text run; SVG images can't measure text, so layouts use this estimate. */
-export const estimateTextWidth = (text: string, fontSize: number): number => [...text].length * fontSize * 0.6
+export interface TextStyle {
+  size: number
+  /** Default 400. */
+  weight?: number
+  mono?: boolean
+  /** In em, as in the CSS. */
+  letterSpacing?: number
+  /**
+   * With system fonts: the average glyph width as a share of the size. Defaults to 0.6 for monospace and
+   * by weight for sans (0.52 regular up to 0.6 bold).
+   */
+  estimate?: number
+}
+
+const systemFactor = ({ weight = 400, mono = false, estimate }: TextStyle): number =>
+  estimate ?? (mono || weight >= 700 ? 0.6 : weight >= 600 ? 0.57 : weight >= 500 ? 0.56 : 0.52)
+
+/**
+ * Width of a text run. An SVG shown as an image can't measure text, so the layout works it out here:
+ * exactly from the font's advance widths when the font is embedded, or as an estimate with system fonts.
+ */
+export function measureText(theme: Theme, text: string, style: TextStyle): number {
+  const chars = [...text].length
+  if (theme.font === 'system') return chars * style.size * systemFactor(style)
+  const em = embeddedTextWidth(text, { weight: style.weight ?? 400, mono: style.mono ?? false })
+  return (em + chars * (style.letterSpacing ?? 0)) * style.size
+}
+
+/** Cuts text so it fits `maxWidth`, ending with an ellipsis when cut. */
+export function fitText(theme: Theme, text: string, maxWidth: number, style: TextStyle): string {
+  if (theme.font === 'system') return truncate(text, Math.max(1, Math.floor(maxWidth / (style.size * systemFactor(style)))))
+  if (measureText(theme, text, style) <= maxWidth) return text
+  const chars = [...text]
+  for (let length = chars.length - 1; length > 1; length--) {
+    const cut = `${chars.slice(0, length).join('').trimEnd()}…`
+    if (measureText(theme, cut, style) <= maxWidth) return cut
+  }
+  return truncate(text, 1)
+}
 
 /** Rounds to 2 decimals so the markup stays small and diffs stay stable. */
 export const n = (value: number): string => String(Math.round(value * 100) / 100)
 
-const delayStyle = (ms: number): string => (ms > 0 ? ` style="animation-delay:${ms}ms"` : '')
+export const delayStyle = (ms: number): string => (ms > 0 ? ` style="animation-delay:${Math.round(ms)}ms"` : '')
 
-function styles(theme: Theme): string {
-  return `
-    text { font-family: ${FONT}; }
-    .title { font-size: 17px; font-weight: 700; letter-spacing: -0.01em; }
-    .badge { font-size: 11px; font-weight: 600; fill: ${theme.muted}; }
-    .label { font-size: 10.5px; font-weight: 600; letter-spacing: 0.08em; fill: ${theme.muted}; }
-    .hero { font-size: 38px; font-weight: 800; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
-    .value { font-size: 19px; font-weight: 700; fill: ${theme.text}; font-variant-numeric: tabular-nums; }
-    .name { font-size: 13px; font-weight: 500; fill: ${theme.text}; }
-    .meta { font-size: 12px; fill: ${theme.muted}; font-variant-numeric: tabular-nums; }
-    .pct { font-size: 12.5px; font-weight: 600; fill: ${theme.text}; font-variant-numeric: tabular-nums; }
-    .empty { font-size: 13px; fill: ${theme.muted}; }
-    /* Elements are visible by default and only animate *from* hidden ("backwards" fill),
-       so viewers that don't run CSS animations still show the finished card. */
-    .fade { animation: fade-in 0.6s ease-out backwards; }
-    .grow { transform-box: fill-box; transform-origin: 0 50%; animation: grow 1s cubic-bezier(0.22, 1, 0.36, 1) backwards; }
-    .seg { animation: draw 1.1s cubic-bezier(0.22, 1, 0.36, 1) backwards; }
-    @keyframes fade-in { from { opacity: 0; transform: translateY(4px); } }
-    @keyframes grow { from { transform: scaleX(0); } }
-    @keyframes draw { from { stroke-dasharray: 0 1000; } }
+/** Splits text into lines that fit `maxWidth`; the last line ends in an ellipsis when text is left over. */
+export function wrapText(theme: Theme, text: string, maxWidth: number, style: TextStyle, maxLines: number): string[] {
+  const lines: string[] = []
+  let current = ''
+  for (const word of text.split(/\s+/).filter(Boolean)) {
+    const next = current ? `${current} ${word}` : word
+    if (current && measureText(theme, next, style) > maxWidth) {
+      lines.push(current)
+      current = word
+    } else {
+      current = next
+    }
+  }
+  if (current) lines.push(current)
+  if (lines.length > maxLines) {
+    lines.length = maxLines
+    lines[maxLines - 1] = `${lines[maxLines - 1]!.replace(/\s*\S*$/, '')}…`
+  }
+  return lines.map((line) => fitText(theme, line, maxWidth, style))
+}
+
+/** Classes set in the monospace font. A card that uses none of them doesn't embed it. */
+const MONO_CLASSES = ['ttl', 'bdg', 'lbl', 'mt', 'pc', 'tm', 'empty']
+const usesMono = (svg: string): boolean => new RegExp(`class="(?:[^"]* )?(?:${MONO_CLASSES.join('|')})(?:[ "])`).test(svg)
+
+function styles(theme: Theme, { mono }: { mono: boolean }): string {
+  const { sans, mono: monoStack } = fontStacks(theme.font)
+  const faces = fontFaces(theme.font, { mono })
+  return `${faces ? `\n    ${faces}` : ''}
+    text { font-family: ${sans}; }
+    .ttl { font-family: ${monoStack}; font-size: 12px; font-weight: 600; letter-spacing: 0.12em; fill: ${theme.text}; }
+    .bdg { font-family: ${monoStack}; font-size: 11px; letter-spacing: 0.08em; fill: ${theme.muted}; }
+    .lbl { font-family: ${monoStack}; font-size: 10.5px; letter-spacing: 0.1em; fill: ${theme.muted}; }
+    .val { font-size: 20px; font-weight: 700; letter-spacing: -0.01em; fill: ${theme.text}; }
+    .nm { font-size: 13px; font-weight: 500; fill: ${theme.text}; }
+    .mt { font-family: ${monoStack}; font-size: 11.5px; fill: ${theme.muted}; }
+    .pc { font-family: ${monoStack}; font-size: 12px; font-weight: 600; fill: ${theme.text}; }
+    .bio { font-size: 14px; fill: ${theme.text}; fill-opacity: 0.86; }
+    .lead { font-size: 17px; font-weight: 600; fill: ${theme.text}; }
+    .tm { font-family: ${monoStack}; font-size: 13.5px; fill: ${theme.text}; }
+    .empty { font-family: ${monoStack}; font-size: 12px; letter-spacing: 0.06em; fill: ${theme.muted}; }
+    /* Everything is visible by default and only animates *from* hidden ("backwards" fill), and the
+       reveal covers end scaled to nothing, so viewers that don't run CSS animations show the finished card. */
+    .fade { animation: fade-in 0.5s ease-out backwards; }
+    .cover-x { transform-box: fill-box; transform-origin: 100% 50%; transform: scaleX(0); }
+    .cover-y { transform-box: fill-box; transform-origin: 50% 0%; transform: scaleY(0); }
+    .blink { animation: blink 1.1s steps(1) infinite; }
+    @keyframes fade-in { from { opacity: 0; } }
+    @keyframes uncover-x { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+    @keyframes uncover-y { from { transform: scaleY(1); } to { transform: scaleY(0); } }
+    @keyframes blink { 50% { opacity: 0; } }
     @media (prefers-reduced-motion: reduce) {
-      .fade, .grow, .seg { animation: none; }
+      .fade, .cover-x, .cover-y, .blink { animation: none !important; }
     }`
 }
 
 export interface FrameOptions {
   theme: Theme
+  width?: number
   height: number
+  /** Shown uppercase in the header. */
   title: string
-  /** Short text in the pill at the top right, e.g. "last 7 days". */
-  badge: string
+  /** Short text at the top right, e.g. "last 7 days". */
+  badge?: string
   /** Accessible description of the card's contents. */
   description: string
-  defs?: string
+  /** Draw the header (accent square, title, badge, rule). The intro and terminal cards draw their own. */
+  header?: boolean
   body: string
 }
 
-/** The shared card: gradient background, glow blobs, gradient border and header. */
-export function cardFrame({ theme, height, title, badge, description, defs = '', body }: FrameOptions): string {
-  const [bgFrom, bgTo] = theme.background
-  const [a0, a1, a2] = theme.accent
-  const badgeWidth = Math.ceil(estimateTextWidth(badge, 11) + 22)
-  const badgeX = WIDTH - PAD - badgeWidth
+/** The shared card: a flat panel with a hairline border and a ruled monospace header. */
+export function cardFrame({
+  theme,
+  width = HALF_WIDTH,
+  height,
+  title,
+  badge = '',
+  description,
+  header = true,
+  body,
+}: FrameOptions): string {
+  const head = header
+    ? `
+  <g class="fade">
+    ${keySquare(PAD, 28, theme.accent, 7)}
+    <text x="${PAD + 16}" y="35" class="ttl">${escapeXml(title.toUpperCase())}</text>
+    <text x="${width - PAD}" y="35" text-anchor="end" class="bdg">${escapeXml(badge.toUpperCase())}</text>
+    <line x1="${PAD}" y1="50.5" x2="${width - PAD}" y2="50.5" stroke="${theme.line}"/>
+  </g>`
+    : ''
 
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${WIDTH}" height="${height}" viewBox="0 0 ${WIDTH} ${height}" fill="none" role="img" aria-labelledby="card-title card-desc">
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${n(height)}" viewBox="0 0 ${width} ${n(height)}" fill="none" role="img" aria-labelledby="card-title card-desc">
   <title id="card-title">${escapeXml(title)}</title>
   <desc id="card-desc">${escapeXml(description)}</desc>
-  <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="${bgFrom}"/>
-      <stop offset="1" stop-color="${bgTo}"/>
-    </linearGradient>
-    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0" stop-color="${a0}"/>
-      <stop offset="0.55" stop-color="${a1}"/>
-      <stop offset="1" stop-color="${a2}"/>
-    </linearGradient>
-    <linearGradient id="border" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="${a0}"/>
-      <stop offset="0.5" stop-color="${a1}" stop-opacity="0.35"/>
-      <stop offset="1" stop-color="${a2}"/>
-    </linearGradient>
-    <radialGradient id="glow-a">
-      <stop offset="0" stop-color="${a0}" stop-opacity="${theme.glowOpacity}"/>
-      <stop offset="1" stop-color="${a0}" stop-opacity="0"/>
-    </radialGradient>
-    <radialGradient id="glow-b">
-      <stop offset="0" stop-color="${a2}" stop-opacity="${theme.glowOpacity}"/>
-      <stop offset="1" stop-color="${a2}" stop-opacity="0"/>
-    </radialGradient>
-    <clipPath id="card-clip">
-      <rect width="${WIDTH}" height="${height}" rx="18"/>
-    </clipPath>${defs}
-  </defs>
-  <style>${styles(theme)}
+  <style>${styles(theme, { mono: header || usesMono(body) })}
   </style>
-  <g clip-path="url(#card-clip)">
-    <rect width="${WIDTH}" height="${height}" fill="url(#bg)"/>
-    <circle cx="${WIDTH - 30}" cy="-20" r="180" fill="url(#glow-a)"/>
-    <circle cx="10" cy="${height + 30}" r="200" fill="url(#glow-b)"/>
-  </g>
-  <rect x="0.5" y="0.5" width="${WIDTH - 1}" height="${height - 1}" rx="17.5" stroke="url(#border)" stroke-opacity="${theme.borderOpacity}"/>
-  <g class="fade">
-    <rect x="${PAD + 1}" y="27" width="9" height="9" rx="2" transform="rotate(45 ${PAD + 5.5} 31.5)" fill="url(#accent)"/>
-    <text x="${PAD + 18}" y="37" class="title" fill="url(#accent)">${escapeXml(title)}</text>
-    <rect x="${badgeX}" y="20" width="${badgeWidth}" height="22" rx="11" fill="${theme.tileFill}" fill-opacity="${theme.tileFillOpacity * 2}" stroke="url(#border)" stroke-opacity="0.6"/>
-    <text x="${badgeX + badgeWidth / 2}" y="35" text-anchor="middle" class="badge">${escapeXml(badge)}</text>
-  </g>
+  <rect x="0.5" y="0.5" width="${width - 1}" height="${n(height - 1)}" rx="11.5" fill="${theme.background}" stroke="${theme.line}"/>${head}
 ${body}
 </svg>
 `
 }
 
-/** A left-to-right gradient in one color, for bar fills. */
-export function barGradient(id: string, color: string): string {
-  return `
-    <linearGradient id="${id}" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0" stop-color="${color}" stop-opacity="0.65"/>
-      <stop offset="1" stop-color="${color}"/>
-    </linearGradient>`
+/** A small rounded square, used as a color key and as the header mark. */
+export function keySquare(x: number, y: number, fill: string, size = 8, opacity = 1): string {
+  const fillOpacity = opacity < 1 ? ` fill-opacity="${opacity}"` : ''
+  return `<rect x="${n(x)}" y="${n(y)}" width="${size}" height="${size}" rx="1.5" fill="${fill}"${fillOpacity}/>`
 }
 
-export interface BarOptions {
-  x: number
-  y: number
-  width: number
-  height?: number
-  /** 0–1 */
-  fraction: number
-  fill: string
-  theme: Theme
-  delay?: number
-}
-
-/** A rounded track with a fill that grows in from the left. */
-export function progressBar({ x, y, width, height = 8, fraction, fill, theme, delay = 0 }: BarOptions): string {
-  const radius = height / 2
-  const track = `<rect x="${n(x)}" y="${n(y)}" width="${n(width)}" height="${height}" rx="${radius}" fill="${theme.track}" fill-opacity="${theme.trackOpacity}"/>`
-  if (!(fraction > 0)) return track
-  const fillWidth = Math.max(height, width * Math.min(1, fraction))
-  return `${track}
-    <rect class="grow"${delayStyle(delay)} x="${n(x)}" y="${n(y)}" width="${n(fillWidth)}" height="${height}" rx="${radius}" fill="${fill}"/>`
-}
-
-export interface Segment {
-  /** 0–1; segments should add up to at most 1. */
-  fraction: number
-  fill: string
-}
-
-/** A single rounded bar split into colored segments; the whole bar grows in from the left. */
-export function stackedBar(
-  id: string,
-  { x, y, width, height = 10, segments, theme, delay = 0 }: Omit<BarOptions, 'fraction' | 'fill'> & { segments: Segment[] },
-): { defs: string; body: string } {
-  const defs = `
-    <clipPath id="${id}">
-      <rect x="${n(x)}" y="${n(y)}" width="${n(width)}" height="${height}" rx="${height / 2}"/>
-    </clipPath>`
-  const gap = 2
-  let offset = x
-  const rects = segments
-    .filter((segment) => segment.fraction > 0)
-    .map((segment, index, all) => {
-      const isLast = index === all.length - 1
-      const segmentWidth = width * segment.fraction
-      const drawn = isLast ? Math.max(0, x + width - offset) : Math.max(0, segmentWidth - gap)
-      const rect = `<rect x="${n(offset)}" y="${n(y)}" width="${n(drawn)}" height="${height}" fill="${segment.fill}"/>`
-      offset += segmentWidth
-      return rect
-    })
-    .join('\n      ')
-
-  const body = `
-  <rect x="${n(x)}" y="${n(y)}" width="${n(width)}" height="${height}" rx="${height / 2}" fill="${theme.track}" fill-opacity="${theme.trackOpacity}"/>
-  <g clip-path="url(#${id})">
-    <g class="grow"${delayStyle(delay)}>
-      ${rects}
-    </g>
-  </g>`
-  return { defs, body }
-}
-
-export interface DonutOptions {
-  cx: number
-  cy: number
-  radius: number
-  strokeWidth: number
-  segments: Segment[]
-  theme: Theme
-  delay?: number
-}
-
-/** A ring chart; each segment draws in clockwise from 12 o'clock, one after another. */
-export function donut({ cx, cy, radius, strokeWidth, segments, theme, delay = 0 }: DonutOptions): string {
-  const circumference = 2 * Math.PI * radius
-  const visible = segments.filter((segment) => segment.fraction > 0)
-  const gap = visible.length > 1 ? 2.5 : 0
-  let offset = 0
-
-  const arcs = visible.map((segment, index) => {
-    const length = circumference * segment.fraction
-    const dash = Math.max(0.01, length - gap)
-    const arc = `<circle class="seg"${delayStyle(delay + index * 140)} cx="${n(cx)}" cy="${n(cy)}" r="${n(radius)}" stroke="${segment.fill}" stroke-width="${strokeWidth}" stroke-dasharray="${n(dash)} ${n(circumference - dash)}" stroke-dashoffset="${n(-offset)}" transform="rotate(-90 ${n(cx)} ${n(cy)})"/>`
-    offset += length
-    return arc
-  })
-
-  return `
-  <circle cx="${n(cx)}" cy="${n(cy)}" r="${n(radius)}" stroke="${theme.track}" stroke-opacity="${theme.trackOpacity}" stroke-width="${strokeWidth}"/>
-  ${arcs.join('\n  ')}`
-}
-
-export interface TileOptions {
+export interface RevealOptions {
   x: number
   y: number
   width: number
   height: number
-  label: string
-  value: string
-  /** Small text at the right of the label row. */
-  note?: string
+  /** How many jumps the reveal takes, e.g. one per meter segment or per typed character. */
+  steps: number
+  duration: number
+  delay: number
+  /** Must match what is underneath, so the cover is invisible. */
+  fill: string
+}
+
+/**
+ * Reveals what is under it from left to right in `steps` jumps: a rect in the background color that
+ * shrinks away to the right. At rest it is scaled to nothing, so the content shows without animation.
+ */
+export function revealX({ x, y, width, height, steps, duration, delay, fill }: RevealOptions): string {
+  return `<rect class="cover-x" x="${n(x)}" y="${n(y)}" width="${n(width)}" height="${n(height)}" fill="${fill}" style="animation:uncover-x ${Math.round(duration)}ms steps(${Math.max(1, steps)},end) ${Math.round(delay)}ms backwards"/>`
+}
+
+/** Like `revealX`, but uncovers from the bottom up. */
+export function revealY({ x, y, width, height, steps, duration, delay, fill }: RevealOptions): string {
+  return `<rect class="cover-y" x="${n(x)}" y="${n(y)}" width="${n(width)}" height="${n(height)}" fill="${fill}" style="animation:uncover-y ${Math.round(duration)}ms steps(${Math.max(1, steps)},end) ${Math.round(delay)}ms backwards"/>`
+}
+
+export const SEGMENT = 4
+export const SEGMENT_GAP = 2
+
+/** Segments that fit in `width`, and the width they really take. */
+export function segmentsFor(width: number): { count: number; width: number } {
+  const count = Math.max(1, Math.floor((width + SEGMENT_GAP) / (SEGMENT + SEGMENT_GAP)))
+  return { count, width: count * (SEGMENT + SEGMENT_GAP) - SEGMENT_GAP }
+}
+
+export interface BlockColumnOptions {
+  /** Center of the column. */
+  cx: number
+  /** Bottom edge. */
+  base: number
+  /** Width of the blocks. */
+  width: number
+  /** Blocks in the column, lit or not. */
+  blocks: number
+  /** Blocks lit from the bottom. */
+  lit: number
+  block?: number
+  gap?: number
+  color: string
+  opacity?: number
+  /** Opacity of the unlit blocks, as a multiple of the theme's ghost opacity. */
+  track?: number
+  delay?: number
+  /** How long each lit block takes to appear. */
+  stepMs?: number
+}
+
+/**
+ * An equalizer column: a dim track of blocks with `lit` of them lit from the bottom, revealed block by
+ * block. Returns the top of the lit blocks too, so a value can sit on it.
+ */
+export function blockColumn(
+  theme: Theme,
+  { cx, base, width, blocks, lit, block = SEGMENT, gap = SEGMENT_GAP, color, opacity = 1, track = 1.3, delay = 0, stepMs = 45 }: BlockColumnOptions,
+): { svg: string; top: number } {
+  const step = block + gap
+  const dash = `stroke-width="${width}" stroke-dasharray="${block} ${gap}"`
+  const top = lit > 0 ? base - lit * step + gap : base
+  const trackLine = `<line x1="${n(cx)}" y1="${base}" x2="${n(cx)}" y2="${n(base - blocks * step + gap)}" stroke="${theme.text}" stroke-opacity="${n(theme.ghost * track)}" ${dash}/>`
+  const bar =
+    lit > 0
+      ? `<line x1="${n(cx)}" y1="${base}" x2="${n(cx)}" y2="${n(top)}" stroke="${color}"${opacity === 1 ? '' : ` stroke-opacity="${n(opacity)}"`} ${dash}/>${revealY({ x: cx - width / 2 - 0.5, y: top - 0.5, width: width + 1, height: base - top + 1, steps: lit, duration: lit * stepMs, delay, fill: theme.background })}`
+      : ''
+  return { svg: trackLine + bar, top }
+}
+
+export interface MeterOptions {
+  x: number
+  /** Top edge. */
+  y: number
+  width: number
+  height: number
+  /** 0–1 */
+  fraction: number
+  color: string
+  opacity?: number
+  /** Opacity of the unlit segments, as a multiple of the theme's ghost opacity. */
+  track?: number
   theme: Theme
   delay?: number
 }
 
-/** A translucent "glass" tile with a small uppercase label and a bold value. */
-export function statTile({ x, y, width, height, label, value, note, theme, delay = 0 }: TileOptions): string {
-  const noteText = note
-    ? `\n    <text x="${n(x + width - 14)}" y="${n(y + 21)}" text-anchor="end" class="meta">${escapeXml(note)}</text>`
-    : ''
-  return `
-  <g class="fade"${delayStyle(delay)}>
-    <rect x="${n(x)}" y="${n(y)}" width="${n(width)}" height="${height}" rx="12" fill="${theme.tileFill}" fill-opacity="${theme.tileFillOpacity}" stroke="${theme.tileStroke}" stroke-opacity="${theme.tileStrokeOpacity}"/>
-    <text x="${n(x + 14)}" y="${n(y + 21)}" class="label">${escapeXml(label.toUpperCase())}</text>${noteText}
-    <text x="${n(x + 14)}" y="${n(y + 45)}" class="value">${escapeXml(value)}</text>
-  </g>`
+/** A row of 4px segments with 2px gaps: a dim track, then lit segments that switch on one by one. */
+export function segmentedMeter({
+  x,
+  y,
+  width,
+  height,
+  fraction,
+  color,
+  opacity = 1,
+  track = 1.4,
+  theme,
+  delay = 0,
+}: MeterOptions): string {
+  const { count, width: trackWidth } = segmentsFor(width)
+  const lit = fraction > 0 ? Math.min(count, Math.max(1, Math.round(fraction * count))) : 0
+  const cy = y + height / 2
+  const dash = `stroke-width="${height}" stroke-dasharray="${SEGMENT} ${SEGMENT_GAP}"`
+  let svg = `<line x1="${n(x)}" y1="${n(cy)}" x2="${n(x + trackWidth)}" y2="${n(cy)}" stroke="${theme.text}" stroke-opacity="${n(theme.ghost * track)}" ${dash}/>`
+  if (lit > 0) {
+    const litWidth = lit * (SEGMENT + SEGMENT_GAP) - SEGMENT_GAP
+    const strokeOpacity = opacity < 1 ? ` stroke-opacity="${opacity}"` : ''
+    svg += `<line x1="${n(x)}" y1="${n(cy)}" x2="${n(x + litWidth)}" y2="${n(cy)}" stroke="${color}"${strokeOpacity} ${dash}/>`
+    svg += revealX({
+      x: x - 0.5,
+      y: y - 1,
+      width: litWidth + 1,
+      height: height + 2,
+      steps: lit,
+      duration: Math.min(900, lit * 24),
+      delay,
+      fill: theme.background,
+    })
+  }
+  return svg
 }
 
-/** Evenly spaced tiles across the content width. */
-export function tileRow(
-  tiles: Omit<TileOptions, 'x' | 'y' | 'width' | 'height' | 'theme' | 'delay'>[],
-  { y, height, theme, delay = 0 }: { y: number; height: number; theme: Theme; delay?: number },
+export interface Cell {
+  label: string
+  value: string
+  /** Small text at the right of the label. */
+  note?: string
+}
+
+export const CELLS_HEIGHT = 62
+
+/** A ruled row of label/value pairs split by hairlines, like a datasheet. */
+export function cells(
+  theme: Theme,
+  items: Cell[],
+  { y, x = PAD, width = HALF_WIDTH - PAD * 2, delay = 0 }: { y: number; x?: number; width?: number; delay?: number },
 ): string {
-  const gap = 12
-  const width = (CONTENT_WIDTH - gap * (tiles.length - 1)) / tiles.length
-  return tiles
-    .map((tile, index) =>
-      statTile({ ...tile, x: PAD + index * (width + gap), y, width, height, theme, delay: delay + index * 90 }),
-    )
-    .join('')
+  const cellWidth = width / items.length
+  let svg = `<line x1="${n(x)}" y1="${n(y + 0.5)}" x2="${n(x + width)}" y2="${n(y + 0.5)}" stroke="${theme.line}"/>`
+  items.forEach((cell, index) => {
+    const left = x + index * cellWidth
+    const textX = index > 0 ? left + 16 : left
+    const rightX = index < items.length - 1 ? left + cellWidth - 16 : left + cellWidth
+    if (index > 0) {
+      svg += `<line x1="${n(left + 0.5)}" y1="${n(y + 12)}" x2="${n(left + 0.5)}" y2="${n(y + CELLS_HEIGHT)}" stroke="${theme.line}"/>`
+    }
+    const note = cell.note
+      ? `<text x="${n(rightX)}" y="${n(y + 28)}" text-anchor="end" class="mt">${escapeXml(cell.note.toUpperCase())}</text>`
+      : ''
+    svg += `<g class="fade"${delayStyle(delay + index * 90)}><text x="${n(textX)}" y="${n(y + 28)}" class="lbl">${escapeXml(cell.label.toUpperCase())}</text>${note}<text x="${n(textX)}" y="${n(y + 55)}" class="val">${escapeXml(cell.value)}</text></g>`
+  })
+  return svg
 }
 
-export function dot(cx: number, cy: number, fill: string, radius = 4.5): string {
-  return `<circle cx="${n(cx)}" cy="${n(cy)}" r="${radius}" fill="${fill}"/>`
+export const TAG_HEIGHT = 28
+
+/** Tag labels: the .nm class at 12.5px. */
+const TAG_TEXT: TextStyle = { size: 12.5, weight: 500, estimate: 0.56 }
+
+export const tagWidth = (theme: Theme, label: string): number => Math.ceil(measureText(theme, label, TAG_TEXT) + 32)
+
+/** A small chip: panel fill, hairline, a color key and a label. */
+export function tag(theme: Theme, x: number, y: number, label: string, color: string, height = TAG_HEIGHT): string {
+  return `<rect x="${n(x + 0.5)}" y="${n(y + 0.5)}" width="${tagWidth(theme, label) - 1}" height="${height - 1}" rx="6" fill="${theme.panel}" stroke="${theme.line}"/>${keySquare(x + 11, y + height / 2 - 3, color, 6)}<text x="${n(x + 23)}" y="${n(y + height / 2 + 4.3)}" class="nm" style="font-size:12.5px">${escapeXml(label)}</text>`
+}
+
+/** Lays tags out left to right from `x`, wrapping before `maxX`. Returns the markup and the y of the last row. */
+export function tagFlow(
+  theme: Theme,
+  tags: { label: string; color: string }[],
+  { x, y, maxX, gap = 8, delay = 0, step = 25 }: { x: number; y: number; maxX: number; gap?: number; delay?: number; step?: number },
+): { svg: string; lastRowY: number } {
+  let svg = ''
+  let cx = x
+  let cy = y
+  tags.forEach(({ label, color }, index) => {
+    const text = fitText(theme, label, maxX - x - 32, TAG_TEXT)
+    const width = tagWidth(theme, text)
+    if (cx + width > maxX && cx > x) {
+      cx = x
+      cy += TAG_HEIGHT + gap
+    }
+    svg += `<g class="fade"${delayStyle(delay + index * step)}>${tag(theme, cx, cy, text, color)}</g>`
+    cx += width + gap
+  })
+  return { svg, lastRowY: cy }
 }
 
 /** Centered message for cards with nothing to show. */
-export function emptyMessage(y: number, message: string): string {
+export function emptyMessage(width: number, y: number, message: string): string {
   return `
-  <text class="empty fade" x="${WIDTH / 2}" y="${y}" text-anchor="middle" style="animation-delay:150ms">${escapeXml(message)}</text>`
+  <text class="empty fade" x="${width / 2}" y="${n(y)}" text-anchor="middle" style="animation-delay:150ms">${escapeXml(message.toUpperCase())}</text>`
 }
-
-export { delayStyle }
